@@ -19,7 +19,7 @@ export function mountDashboardStandard(root,card,data){
     }
   }
   if(!entries.length){root.replaceChildren();return ()=>{};}
-  const ul=el("ul");ul.style.cssText="margin:0;padding:0 0 0 18px;font-size:14px;line-height:1.65;color:var(--secondary-text-color,var(--primary-text-color))";
+  const ul=el("ul");ul.style.cssText="margin:0;padding:0 0 0 18px;font-size:14px;line-height:1.65;color:var(--tafa-ib-muted,#a3b9cb)";
   for(const value of entries)ul.append(el("li",value));
   root.replaceChildren(ul);
   return ()=>{};

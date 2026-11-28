@@ -10,9 +10,9 @@ export async function mountDashboardCamera(card,body,active){
   const say=(g,e)=>de?g:e;
   const camera=String(active.camera||"");
   const frame=document.createElement("section");
-  frame.style.cssText="border:1px solid var(--divider-color,#43566a);border-radius:13px;overflow:hidden;background:var(--secondary-background-color,#0d2236);color:var(--primary-text-color,#e7effa);";
+  frame.style.cssText="border:1px solid var(--tafa-ib-border,#33465a);border-radius:13px;overflow:hidden;background:var(--tafa-ib-surface-soft,#202f40);color:var(--tafa-ib-text,#eef6ff);";
   const label=document.createElement("div");
-  label.style.cssText="padding:10px 14px;font-size:12px;border-top:1px solid var(--divider-color,#43566a);";
+  label.style.cssText="padding:10px 14px;font-size:12px;border-top:1px solid var(--tafa-ib-border,#33465a);";
   if(!SNAPSHOT.test(camera)){
     const placeholder=document.createElement("div");
     placeholder.style.cssText="padding:25px 16px;text-align:center;font-size:14px;";
@@ -25,7 +25,7 @@ export async function mountDashboardCamera(card,body,active){
     if(allowed){
       const img=document.createElement("img");
       img.alt=say("Letzte Kameraaufnahme","Last camera snapshot");
-      img.style.cssText="display:block;width:100%;max-height:57vh;aspect-ratio:16/9;object-fit:contain;background:var(--secondary-background-color,#091728);";
+      img.style.cssText="display:block;width:100%;max-height:57vh;aspect-ratio:16/9;object-fit:contain;background:var(--tafa-ib-canvas,#101720);";
       img.decoding="async";img.loading="eager";
       img.onerror=()=>{img.remove();label.textContent=say("Aufnahme momentan nicht verfügbar","Snapshot is currently unavailable");};
       img.src=picture;frame.append(img);

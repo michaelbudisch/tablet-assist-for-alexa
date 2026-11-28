@@ -1,25 +1,25 @@
 /* TAFA regular-dashboard switching infobox.
- * Home Assistant themed detail row; deliberately NOT the ambient circuit card.
+ * TAFA-dashboard-themed detail row; deliberately NOT the ambient circuit card.
  * This module never switches a device. A confirmed HA state is required.
  */
 const STYLE=`
-.tafa-db-switch{color:var(--primary-text-color);font:inherit}
-.tafa-db-switch-summary{display:flex;align-items:center;gap:15px;padding:16px;border:1px solid var(--divider-color,#45576a);border-radius:16px;background:var(--secondary-background-color,#24374b)}
-.tafa-db-switch-icon{display:grid;place-items:center;flex:none;width:48px;height:48px;border-radius:13px;background:color-mix(in srgb,var(--primary-color,#03a9f4) 14%,transparent);color:var(--primary-color,#03a9f4)}
+.tafa-db-switch{color:var(--tafa-ib-text,#eef6ff);font:inherit}
+.tafa-db-switch-summary{box-shadow:inset 0 1px 0 #e0f7ff09;display:flex;align-items:center;gap:15px;padding:16px;border:1px solid var(--tafa-ib-border,#33465a);border-radius:16px;background:var(--tafa-ib-surface-soft,#202f40)}
+.tafa-db-switch-icon{display:grid;place-items:center;flex:none;width:48px;height:48px;border-radius:13px;background:color-mix(in srgb,var(--tafa-ib-accent,#76cfdf) 14%,transparent);color:var(--tafa-ib-accent,#76cfdf)}
 .tafa-db-switch-icon ha-icon{--mdc-icon-size:26px}
 .tafa-db-switch-text{min-width:0;flex:1}
 .tafa-db-switch-name{font-size:17px;font-weight:700;overflow-wrap:anywhere}
 .tafa-db-switch-entity{font-size:12px;opacity:.68;margin-top:4px;overflow-wrap:anywhere}
-.tafa-db-switch-control{width:58px;height:32px;flex:none;border-radius:20px;position:relative;border:1px solid var(--divider-color,#53677a);background:var(--disabled-text-color,#6b7c8e);transition:background .45s}
-.tafa-db-switch-control[data-state=on]{background:var(--state-light-active-color,var(--primary-color,#03a9f4))}
+.tafa-db-switch-control{width:58px;height:32px;flex:none;border-radius:20px;position:relative;border:1px solid var(--tafa-ib-border-strong,#47657a);background:var(--tafa-ib-border-strong,#47657a);transition:background .45s}
+.tafa-db-switch-control[data-state=on]{background:var(--tafa-ib-accent,#76cfdf)}
 .tafa-db-switch-control:after{content:'';position:absolute;top:3px;left:3px;width:24px;height:24px;background:#fff;border-radius:50%;box-shadow:0 1px 5px #0005;transition:transform .44s cubic-bezier(.23,.78,.31,1)}
 .tafa-db-switch-control[data-state=on]:after{transform:translateX(26px)}
-.tafa-db-switch-status{display:flex;align-items:center;gap:9px;margin-top:13px;padding:9px 12px;border-radius:11px;border:1px solid var(--divider-color,#45576a);font-size:13px}
-.tafa-db-switch-dot{flex:none;width:8px;height:8px;border-radius:50%;background:var(--warning-color,#e5ac4c)}
-.tafa-db-switch-status[data-status=confirmed] .tafa-db-switch-dot{background:var(--success-color,#48b579)}
-.tafa-db-switch-status[data-status=timeout] .tafa-db-switch-dot{background:var(--error-color,#d75b5b)}
+.tafa-db-switch-status{display:flex;align-items:center;gap:9px;margin-top:13px;padding:9px 12px;border-radius:11px;border:1px solid var(--tafa-ib-border,#33465a);font-size:13px}
+.tafa-db-switch-dot{flex:none;width:8px;height:8px;border-radius:50%;background:var(--tafa-ib-warning,#efbd79)}
+.tafa-db-switch-status[data-status=confirmed] .tafa-db-switch-dot{background:var(--tafa-ib-success,#71d4b2)}
+.tafa-db-switch-status[data-status=timeout] .tafa-db-switch-dot{background:var(--tafa-ib-error,#eb8e88)}
 .tafa-db-switch-meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
-.tafa-db-switch-detail{border:1px solid var(--divider-color,#45576a);border-radius:9px;padding:6px 10px;font-size:12px;opacity:.9}
+.tafa-db-switch-detail{border:1px solid var(--tafa-ib-border,#33465a);border-radius:9px;padding:6px 10px;font-size:12px;opacity:.9}
 @media(max-width:440px){.tafa-db-switch-summary{padding:12px;gap:10px}.tafa-db-switch-control{transform:scale(.85);transform-origin:right center}}
 @media(prefers-reduced-motion:reduce){.tafa-db-switch-control,.tafa-db-switch-control:after{transition:none}}
 `;

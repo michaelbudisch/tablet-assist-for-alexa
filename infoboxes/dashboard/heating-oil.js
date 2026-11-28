@@ -3,21 +3,21 @@
  * Only reads the sensor identifiers supplied by the scoped backend.
  */
 const STYLE=`
-.tafa-db-heat{width:100%;font:inherit;color:var(--primary-text-color)}
-.tafa-db-heat-lead{display:flex;gap:12px;align-items:center;padding:12px 14px;border-radius:13px;background:var(--secondary-background-color,#28394a);border:1px solid var(--divider-color,#45586a)}
-.tafa-db-heat-icon{display:grid;place-items:center;width:44px;height:44px;flex:none;color:var(--primary-color,#29b6f6);border-radius:11px;background:color-mix(in srgb,var(--primary-color,#29b6f6) 12%,transparent)}
+.tafa-db-heat{width:100%;font:inherit;color:var(--tafa-ib-text,#eef6ff)}
+.tafa-db-heat-lead{display:flex;gap:12px;align-items:center;padding:12px 14px;border-radius:13px;background:var(--tafa-ib-surface-soft,#202f40);border:1px solid var(--tafa-ib-border,#33465a)}
+.tafa-db-heat-icon{display:grid;place-items:center;width:44px;height:44px;flex:none;color:var(--tafa-ib-accent,#76cfdf);border-radius:11px;background:color-mix(in srgb,var(--tafa-ib-accent,#76cfdf) 12%,transparent)}
 .tafa-db-heat-icon ha-icon{--mdc-icon-size:26px}
 .tafa-db-heat-lead-title{font-weight:700;font-size:15px}
 .tafa-db-heat-lead-note{font-size:12px;line-height:1.5;opacity:.7;margin-top:3px}
 .tafa-db-heat-grid{margin-top:12px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.tafa-db-heat-tile{min-width:0;border:1px solid var(--divider-color,#45586a);border-radius:12px;padding:12px 15px;background:var(--card-background-color,#182533)}
-.tafa-db-heat-tile:first-child{border-color:var(--primary-color,#24a8eb)}
+.tafa-db-heat-tile{min-width:0;box-shadow:inset 0 1px 0 #e0f7ff08;border:1px solid var(--tafa-ib-border,#33465a);border-radius:12px;padding:12px 15px;background:var(--tafa-ib-surface,#1b2633)}
+.tafa-db-heat-tile:first-child{border-color:var(--tafa-ib-accent,#76cfdf)}
 .tafa-db-heat-label{font-size:12px;opacity:.78}
 .tafa-db-heat-value{display:block;font-variant-numeric:tabular-nums;font-size:clamp(20px,3vw,27px);font-weight:700;margin-top:8px;line-height:1.16;overflow-wrap:anywhere}
 .tafa-db-heat-unit{font-size:12px;font-weight:500;opacity:.66;margin-left:4px}
 .tafa-db-heat-note{font-size:11px;opacity:.6;margin-top:6px}
 .tafa-db-heat-footer{display:flex;align-items:center;gap:7px;font-size:12px;opacity:.7;margin-top:13px;line-height:1.4}
-.tafa-db-heat-indicator{width:7px;height:7px;flex:none;border-radius:50%;background:var(--success-color,#48b579)}
+.tafa-db-heat-indicator{width:7px;height:7px;flex:none;border-radius:50%;background:var(--tafa-ib-success,#71d4b2)}
 @media(max-width:450px){.tafa-db-heat-grid{gap:7px}.tafa-db-heat-tile{padding:10px}.tafa-db-heat-value{font-size:19px}}
 `;
 const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;};

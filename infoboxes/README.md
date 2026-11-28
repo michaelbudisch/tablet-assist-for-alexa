@@ -82,6 +82,18 @@ installation, not required names in the public TAFA integration.
 5. Update both main dashboard imports and Ambient imports, bump the
    frontend build, run source/CI checks and test both views.
 
-Frontend build: **0.5.22**. No backend version change required for this
+## Dashboard visual tokens
+
+The regular-dashboard renderer is styled to match **TAFA Dashboard's own**
+dark navy/slate surfaces and cyan details, not the active Home Assistant
+theme or its default `--primary-color` variables.
+
+The tokens live in `dashboard/theme.js` and are scoped to TAFA's
+infobox dialog (`--tafa-ib-*`). Extend this palette when creating new
+dashboard infoboxes. Ambient mode maintains its independent glass/sphere
+appearance. The dashboard host loads `dashboard/index.js` and calls
+`applyDashboardInfoboxTheme` before displaying a renderer.
+
+Frontend build: **0.5.23**. No backend version change required for this
 presentation-only refactor; TAFA app **0.4.78** and HA integration
 **0.5.12** retain their existing interfaces.

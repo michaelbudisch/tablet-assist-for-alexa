@@ -31,6 +31,14 @@ class InfoboxAssets(unittest.TestCase):
                             (BOX/"dashboard"/"switch-status.js").read_bytes())
         self.assertNotEqual((BOX/"ambient"/"heating-oil.js").read_bytes(),
                             (BOX/"dashboard"/"heating-oil.js").read_bytes())
+        theme = (BOX/"dashboard"/"theme.js").read_text()
+        self.assertIn("applyDashboardInfoboxTheme", theme)
+        self.assertIn("--tafa-ib-surface", theme)
+        for filename in ("switch-status.js", "heating-oil.js", "camera.js"):
+            module = (BOX/"dashboard"/filename).read_text()
+            self.assertIn("var(--tafa-ib-", module)
+            self.assertNotIn("var(--card-background-color", module)
+            self.assertNotIn("var(--primary-color", module)
         # The dashboard camera module must not import the old shared visual.
         dashboard_camera=(BOX/"dashboard"/"camera.js").read_text()
         self.assertNotIn("ring-camera-preview.js",dashboard_camera)
@@ -42,7 +50,7 @@ class InfoboxAssets(unittest.TestCase):
     @unittest.skipUnless(shutil.which("node"), "Node.js not installed")
     def test_js_module_syntax(self):
         for mode in ("ambient", "dashboard"):
-            for name in ("index.js", *TYPES):
+            for name in ("index.js", *TYPES, *(("theme.js",) if mode == "dashboard" else ())):
                 source = (BOX/mode/name).read_text()
                 with self.subTest(mode=mode,name=name):
                     run = subprocess.run(
