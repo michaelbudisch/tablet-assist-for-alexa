@@ -34,5 +34,7 @@ jobs:
       - run: python tests/test_standalone.py
       - run: python tests/test_local_intents.py
       - run: node tests/test_ambient_rebind.mjs
+      - name: Validate independent Ambient and dashboard infobox modules
+        run: python -m unittest discover -s tests -p 'test_infobox_assets.py' -v
       - run: python -m unittest discover -s tafa_app/tests -p 'test_camera_migration_contract.py' -v
       - run: python -m unittest discover -s tafa_app/tests -p 'test_control_center_layout.py' -v
