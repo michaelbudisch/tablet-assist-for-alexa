@@ -17,7 +17,13 @@ class InfoboxAssets(unittest.TestCase):
             registry = (folder/"index.js").read_text()
             for name in TYPES:
                 self.assertTrue((folder/name).is_file(), f"{mode}/{name}")
-                self.assertIn("./"+name, registry)
+                if mode == "ambient" and name == "camera.js":
+                    # Ambient camera preview is a standalone subcomponent
+                    # loaded by ambient/standard.js, not a top-level card.
+                    standard = (folder/"standard.js").read_text()
+                    self.assertIn("./camera.js", standard)
+                else:
+                    self.assertIn("./"+name, registry)
         self.assertFalse((BOX/"index.js").exists())
         self.assertFalse((BOX/"switch-status.js").exists())
         self.assertFalse((ROOT/"infoboxen").exists())
