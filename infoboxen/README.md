@@ -2,8 +2,10 @@
 
 Die **privaten Dashboard-Infoboxen** liegen unter `/config/www/tafa/infoboxen/`
 und sind bewusst von der HA-Integration, der Spracherkennung und den Schaltaktionen getrennt.
-Dieser Ordner dokumentiert ihre Schnittstelle im TAFA-Stammprojekt; private
-Haushalts-Datenquellen werden nicht ins öffentliche Repository übernommen.
+Dieser Ordner enthält die portablen JavaScript-Renderer und ihre Schnittstelle
+als **gemeinsame Quellfassung**. Sie werden in der privaten Installation nach
+`/config/www/tafa/infoboxen/` übernommen. Private Sensorzuordnungen liegen
+nur im Home-Assistant-Skript, nicht im öffentlichen Repository.
 
 ## Aufteilung
 
