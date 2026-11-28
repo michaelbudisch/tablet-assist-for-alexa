@@ -22,7 +22,7 @@ from .web_search import query_searxng
 HEATING_KEYS = ("oil_volume", "oil_days", "oil_daily", "oil_reserve",
                 "flow", "return", "outside", "spread")
 HEATING_SOURCES_SCHEMA = vol.Schema({
-    vol.Optional(key): vol.All(str, vol.Match(r"^sensor\\.[a-z0-9_]+$"))
+    vol.Optional(key): vol.All(str, vol.Match(r"^sensor\.[a-z0-9_]+$"))
     for key in HEATING_KEYS
 })
 METRIC_SCHEMA = vol.Schema({vol.Required("quelle"): vol.In(tuple(METRICS))})

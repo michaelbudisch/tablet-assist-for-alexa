@@ -14,8 +14,8 @@ from .visual_ws import _paired_devices
 
 COMMAND = DOMAIN + "/notice_subscribe"
 CAMERA_ID = re.compile(r"^camera\.[a-z0-9_]+$")
-SWITCH_ENTITY = re.compile(r"^(?:light|switch|input_boolean)\\.[a-z0-9_]+$")
-HEATING_SENSOR = re.compile(r"^sensor\\.[a-z0-9_]+$")
+SWITCH_ENTITY = re.compile(r"^(?:light|switch|input_boolean)\.[a-z0-9_]+$")
+HEATING_SENSOR = re.compile(r"^sensor\.[a-z0-9_]+$")
 HEATING_KEYS = frozenset(("oil_volume", "oil_days", "oil_daily", "oil_reserve",
                          "flow", "return", "outside", "spread"))
 
