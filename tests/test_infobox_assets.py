@@ -25,6 +25,10 @@ class InfoboxAssets(unittest.TestCase):
                             (BOX/"dashboard"/"switch-status.js").read_bytes())
         self.assertNotEqual((BOX/"ambient"/"heating-oil.js").read_bytes(),
                             (BOX/"dashboard"/"heating-oil.js").read_bytes())
+        # The dashboard camera module must not import the old shared visual.
+        dashboard_camera=(BOX/"dashboard"/"camera.js").read_text()
+        self.assertNotIn("ring-camera-preview.js",dashboard_camera)
+        self.assertIn("mountDashboardCamera",dashboard_camera)
         for mode in ("ambient", "dashboard"):
             self.assertNotIn("sensor.heizol_shelly_",
                              (BOX/mode/"heating-oil.js").read_text())
