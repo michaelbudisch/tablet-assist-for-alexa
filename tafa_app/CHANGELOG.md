@@ -1,3 +1,9 @@
+## 0.4.78
+
+- Eigener, datenschutzbewusst validierter TAFA-Infobox-Typ `heating` für Heizung und Heizöl. Nur freigegebene Sensorquellen werden dem jeweiligen berechtigten Tablet zugestellt.
+- Die bestehende Schalt-, Kamera- und Wissensinfobox bleibt unverändert. Die neue Vorlage kann per `script.tafa_infobox` aus einer dedizierten Hausautomatisierung angesteuert werden.
+- App-Bundle und öffentliche Home-Assistant-Integration bleiben auf demselben Quellstand.
+
 ## 0.4.77
 
 - Synchronisiert die vom Control Center gemeldete App-Version mit dem Supervisor-Paket und beseitigt den Versionskonflikt in der CI-Releaseprüfung.

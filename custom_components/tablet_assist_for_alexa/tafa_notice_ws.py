@@ -14,7 +14,10 @@ from .visual_ws import _paired_devices
 
 COMMAND = DOMAIN + "/notice_subscribe"
 CAMERA_ID = re.compile(r"^camera\.[a-z0-9_]+$")
-SWITCH_ENTITY = re.compile(r"^(?:light|switch|input_boolean)\.[a-z0-9_]+$")
+SWITCH_ENTITY = re.compile(r"^(?:light|switch|input_boolean)\\.[a-z0-9_]+$")
+HEATING_SENSOR = re.compile(r"^sensor\\.[a-z0-9_]+$")
+HEATING_KEYS = frozenset(("oil_volume", "oil_days", "oil_daily", "oil_reserve",
+                         "flow", "return", "outside", "spread"))
 
 
 @websocket_api.websocket_command({vol.Required("type"): COMMAND})
@@ -88,6 +91,21 @@ async def notice_subscribe(hass, connection, msg):
                 "requested_state": expected, "previous_state": previous,
                 "demo": raw.get("demo") is True,
             })
+        elif raw.get("template") == "heating":
+            topic, sources = raw.get("topic"), raw.get("sources", {})
+            if topic not in ("heizoel", "heizung") or not isinstance(sources, dict):
+                return
+            if len(sources) > len(HEATING_KEYS):
+                return
+            visible = {}
+            for key, entity_id in sources.items():
+                if (key not in HEATING_KEYS or not isinstance(entity_id, str)
+                        or not HEATING_SENSOR.fullmatch(entity_id)):
+                    return
+                if (hass.states.get(entity_id) is not None and
+                        (user.is_admin or user.permissions.check_entity(entity_id, POLICY_READ))):
+                    visible[key] = entity_id
+            presentation.update({"template": "heating", "topic": topic, "sources": visible})
         connection.send_event(msg["id"], presentation)
 
     unsub = hass.bus.async_listen("tafa_infobox_show", on_notice)

@@ -19,6 +19,12 @@ from .const import DOMAIN, settings
 from .sources import METRICS, SOURCES, UNITS
 from .web_search import query_searxng
 
+HEATING_KEYS = ("oil_volume", "oil_days", "oil_daily", "oil_reserve",
+                "flow", "return", "outside", "spread")
+HEATING_SOURCES_SCHEMA = vol.Schema({
+    vol.Optional(key): vol.All(str, vol.Match(r"^sensor\\.[a-z0-9_]+$"))
+    for key in HEATING_KEYS
+})
 METRIC_SCHEMA = vol.Schema({vol.Required("quelle"): vol.In(tuple(METRICS))})
 SEARCH_SCHEMA = vol.Schema({
     vol.Required("suchbegriff"): vol.All(str, vol.Length(min=1, max=200)),
@@ -31,7 +37,9 @@ INFO_SCHEMA = vol.Schema({
     vol.Optional("request_id", default=""): str,
     vol.Optional("device_id", default=""): str,
     vol.Optional("room", default=""): str,
-    vol.Optional("template", default=""): vol.In(("", "switch")),
+    vol.Optional("template", default=""): vol.In(("", "switch", "heating")),
+    vol.Optional("topic", default=""): vol.In(("", "heizoel", "heizung")),
+    vol.Optional("sources", default={}): HEATING_SOURCES_SCHEMA,
     vol.Optional("entity_id", default=""): str,
     vol.Optional("requested_state", default=""): vol.In(("", "on", "off")),
     vol.Optional("previous_state", default=""): vol.In(("", "on", "off")),
@@ -132,6 +140,17 @@ def register(hass, entry):
                 "template": "switch", "entity_id": eid,
                 "requested_state": expected, "previous_state": previous,
                 "demo": d.get("demo") is True,
+            })
+        elif d.get("template") == "heating":
+            topic = d.get("topic") or ""
+            if topic not in ("heizoel", "heizung"):
+                raise ServiceValidationError("Unknown heating infobox topic")
+            # Only named sensor keys are forwarded. The receiving device's
+            # normal HA entity-read permission is checked independently.
+            sources = {key: entity_id for key, entity_id in d.get("sources", {}).items()
+                       if hass.states.get(entity_id) is not None}
+            payload.update({
+                "template": "heating", "topic": topic, "sources": sources,
             })
         hass.bus.async_fire("tafa_infobox_show", payload, context=call.context)
 
