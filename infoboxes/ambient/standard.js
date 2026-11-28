@@ -1,7 +1,7 @@
 /* TAFA Infobox · Standard/Wissen.
  * Kamera-Visualisierung ist als unabhängiger Baustein ausgelagert.
  */
-import {appendCameraPreview} from "./camera.js?v=0.5.21";
+import {appendCameraPreview} from "./camera.js?v=0.5.22";
 const node=(tag,cls,text)=>{
   const el=document.createElement(tag);if(cls)el.className=cls;
   if(text!==undefined&&text!==null)el.textContent=String(text);

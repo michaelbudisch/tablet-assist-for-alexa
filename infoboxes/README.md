@@ -1,63 +1,87 @@
-# TAFA / Infoboxes
+# TAFA Infoboxes
 
-Reusable, presentation-only infobox renderers for TAFA dashboards.
+TAFA has two intentionally independent UI renderers for each infobox
+type. The backend service, event format and sensor source mapping stay
+shared, but the **regular Home Assistant dashboard** and the animated
+**Ambient mode** have separate code, styles and timing.
 
-**Source directory:** `infoboxes/` in the public TAFA repository.
-**Private Home Assistant deployment:** `/config/www/tafa/infoboxes/`.
-File and directory names are English so the same modules can be shared
-internationally. Existing local Home Assistant automation names can remain
-in German (or any other user language).
+```text
+infoboxes/
+├── ambient/
+│   ├── index.js
+│   ├── switch-status.js
+│   ├── heating-oil.js
+│   ├── standard.js
+│   └── camera.js
+├── dashboard/
+│   ├── index.js
+│   ├── switch-status.js
+│   ├── heating-oil.js
+│   ├── standard.js
+│   └── camera.js
+└── README.md
+```
 
-| File | Responsibility |
-| --- | --- |
-| `index.js` | Registry and lazy loading for infobox types |
-| `switch-status.js` | Animated, state-confirmed light/switch status |
-| `heating-oil.js` | Heating temperatures and heating-oil metrics |
-| `standard.js` | General knowledge, search and standard answers |
-| `camera.js` | Existing captured camera image, without activating a camera |
+The public repository stores these portable renderer sources at
+`infoboxes/`. A private Home Assistant instance serves them from
+`/config/www/tafa/infoboxes/`.
 
-## Extension contract
+## Rendering modes
 
-The Home Assistant service `tablet_assist_for_alexa.infobox_anzeigen`
-emits `tafa_infobox_show` events. Existing type identifiers such as
-`template: "switch"`, `template: "heating"`, and
-`template: ""` (standard) remain **backward compatible**. In particular,
-the historical `topic: "heizoel"` identifier is an established wire value:
-it is not a filename, folder or user-facing label and must not be renamed
-without a protocol migration.
+| | Regular dashboard | Ambient mode |
+| --- | --- | --- |
+| Entry point | `dashboard/index.js` | `ambient/index.js` |
+| Switch | HA-themed compact status row, small moving toggle | Animated circuit and switch, delayed until after the Ambient entrance |
+| Heating / oil | Native-HA-style sensor tiles | Glass-panel metrics and entrance scan |
+| Standard | Additional facts inside the existing HA dialog | Standalone translucent infobox |
+| Camera | Existing Ring snapshot in HA dialog, never an automatic live stream | Ambient image preview |
 
-Infobox modules only display data. Device control lives in separate TAFA
-backend services; a switch infobox confirms the actual Home Assistant
-state before showing success. The scoped notice channel checks access
-to sensors and camera entities for each receiving user.
+**Do not import an Ambient renderer in the regular dashboard or vice
+versa.** A future UI change in one mode must not silently change the other.
 
-For the heating template, the named, permission-checked sensor keys are
-`oil_volume`, `oil_days`, `oil_daily`, `oil_reserve`, `flow`,
-`return`, `outside` and `spread`.
-A private Home Assistant installation may have the following **German**
-automation and script display names:
-- **TAFA · Infobox · Heizung / Heizöl** — its editable German conversation
-  patterns and routing (`automation.tafa_infobox_heizung_heizol`).
-- **TAFA · Infobox · Heizung / Heizöl** — its sensor-mapping script
-  (`script.tafa_infobox_heizung_heizoel`).
-- **TAFA · Infobox** — the common presentation service wrapper
-  (`script.tafa_infobox`).
+Both modes consume the same scoped event. Existing wire values stay
+compatible: `template: "switch"`, `template: "heating"`,
+`template: ""` for standard, and `topic: "heizoel"` or
+`topic: "heizung"` for the heating types. These established wire
+identifiers are intentionally unchanged; they are not filenames or
+user-facing labels.
 
-These are local examples, not required public integration entity IDs.
+Named heating sensor keys: `oil_volume`, `oil_days`, `oil_daily`,
+`oil_reserve`, `flow`, `return`, `outside`, `spread`. The backend
+checks entity read permissions for the receiving Home Assistant user.
+Neither renderer controls a device or supplies arbitrary sensor IDs.
 
-## Adding another template
+## International reuse
 
-1. Add an English-named renderer file under `infoboxes/`.
-2. Register the type and versioned import in `index.js`.
-3. Extend the validated service and scoped notice contract as needed.
-4. Add the local language's automation patterns and a separate sensor
-   mapping script in Home Assistant.
-5. Update the dashboard and ambient import paths together, increment the
-   frontend asset version, and verify real-device rendering.
+Use English for paths, filenames, function names, developer comments,
+and the public repository docs. Visible labels may be localized;
+regular-dashboard infoboxes currently use HA's selected language with a
+German/English fallback. The current private Ambient wording is German
+and should be translated independently as the localization catalog
+expands. Do not rename existing HA configuration identities just to
+translate a UI.
 
-Use English for source filenames, folder names, API documentation and
-developer comments. Translate end-user interface text separately from
-the implementation; preserve the user's own automation labels.
+**Private German automations remain unchanged**, e.g.:
 
-Frontend asset version: **0.5.21**. TAFA app **0.4.78** and HA
-integration **0.5.12** remain unchanged by this file migration.
+- `automation.tafa_infobox_heizung_heizol`
+- `script.tafa_infobox_heizung_heizoel`
+- `script.tafa_infobox`
+
+New sentence patterns belong in the first automation; the sensor mapping
+belongs in the second script. Those IDs are examples from a private
+installation, not required names in the public TAFA integration.
+
+## Adding a new infobox
+
+1. Add `ambient/<type>.js` and `dashboard/<type>.js` with independent UI.
+2. Register the new type in **both** index files.
+3. If the wire contract grows, validate the type and permissions in the
+   service and scoped notice transport, not in UI-only checks.
+4. Extend the local language's automation and sensor mapping, without
+   creating competing triggers in the legacy sentence router.
+5. Update both main dashboard imports and Ambient imports, bump the
+   frontend build, run source/CI checks and test both views.
+
+Frontend build: **0.5.22**. No backend version change required for this
+presentation-only refactor; TAFA app **0.4.78** and HA integration
+**0.5.12** retain their existing interfaces.
