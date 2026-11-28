@@ -3,11 +3,12 @@ from pathlib import Path
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-BOX = ROOT/"infoboxen"
+BOX = ROOT/"infoboxes"
 
 class InfoboxAssets(unittest.TestCase):
     def test_modules_and_registry(self):
-        required=("index.js","schaltauftrag.js","heizung-heizoel.js","standard.js","kamera.js")
+        self.assertFalse((ROOT/"infoboxen").exists(), "Legacy German-named assets must be removed")
+        required=("index.js","switch-status.js","heating-oil.js","standard.js","camera.js")
         for name in required:
             self.assertTrue((BOX/name).is_file(),name)
         registry=(BOX/"index.js").read_text()
@@ -15,7 +16,7 @@ class InfoboxAssets(unittest.TestCase):
             self.assertIn("./"+name,registry)
         # Sources are injected by the private HA configuration, not shipped
         # with somebody's local network or household sensor identities.
-        renderer=(BOX/"heizung-heizoel.js").read_text()
+        renderer=(BOX/"heating-oil.js").read_text()
         self.assertNotIn("sensor.heizol_shelly_",renderer)
         self.assertIn('data.sources',renderer)
 
