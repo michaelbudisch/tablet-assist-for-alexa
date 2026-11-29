@@ -66,6 +66,17 @@ class InfoboxAssets(unittest.TestCase):
         self.assertIn("flex-wrap:nowrap;overflow-x:auto", source)
         self.assertIn("primary-value", source)
 
+    def test_period_intent_primary_and_secondary_sensor_labels(self):
+        for mode in ("ambient", "dashboard"):
+            source = (BOX/mode/"standard.js").read_text()
+            with self.subTest(mode=mode):
+                self.assertIn("data.primary_label", source)
+                self.assertIn('key==="sensor_secondary"?data.secondary_label', source)
+        source=(ROOT/"custom_components"/"tablet_assist_for_alexa"/"frontend"/"response_overlay.js").read_text()
+        self.assertIn('topic==="sensor_custom"?["sensor_custom","sensor_secondary"]', source)
+        self.assertIn("data.secondary_label", source)
+        self.assertIn('topic!=="sensor_custom"&&this.metrics(data.topic).length', source)
+
     def test_waste_bins_use_live_calendar_dates_and_one_row_per_mode(self):
         # The two presentations share only the date parser and the bin artwork.
         shared = (BOX/"waste-shared.js").read_text()
