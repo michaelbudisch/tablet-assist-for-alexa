@@ -150,9 +150,10 @@ class TafaConversation(conversation.ConversationEntity):
                     return  # spoken reply only, no visual event
                 resolved = custom_manager.source_info(custom, text)
                 event["topic"] = "sensor_custom"
-                event["sources"].update(resolved["sources"])
+                event["sources"] = resolved["sources"]
                 event["primary_label"] = custom["name"]
-                event["secondary_label"] = "Zusatzwert"
+                secondary = self.hass.states.get(resolved["sources"].get("sensor_secondary", ""))
+                event["secondary_label"] = secondary.name[:80] if secondary else "Zusatzwert"
                 event["period"] = resolved["period"] or ""
             search_request = bool(SEARCH_PATTERN.match(text.strip()))
             follow_request = bool(FOLLOW_PATTERN.match(text.strip()))
