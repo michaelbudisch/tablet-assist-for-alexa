@@ -33,6 +33,8 @@ jobs:
       - run: python tests/test_proxy_host.py
       - run: python tests/test_standalone.py
       - run: python tests/test_local_intents.py
+      - name: Verify automatic Alexa recipient discovery
+        run: python -m unittest discover -s tests -p 'test_automatic_notice_targets.py' -v
       - name: Validate native Assist switch confirmation routing
         run: python -m unittest discover -s tests -p 'test_switch_notice_logic.py' -v
       - run: node tests/test_ambient_rebind.mjs
