@@ -156,7 +156,7 @@ class LocalData:
         # built-in classifier; exact phrase matches never run actions or the LLM.
         custom=self.sensor_intents.match(text) if self.sensor_intents else None
         if custom:
-            return await self.sensor_intents.answer(custom,context),False
+            return await self.sensor_intents.answer(custom,context,text),False
         request=parse_shopping(text)
         kind=None
         if request is None:
