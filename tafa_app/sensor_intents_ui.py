@@ -280,7 +280,7 @@ def render_panel(token, lang, csrf, entities):
                        "Keep calculations in HA template helpers; TAFA reads their results.")
                    + '</p>')
     return ('<div class="intent-shell">'
-            f'<p class="subtle">{esc(description)}</p>' + helper_link + status
+            f'<p class="subtle">{esc(description)}</p>' + helper_link + status +
             f'<p class="intent-hint">{esc(note)}</p>'
             + datalist + item_form() +
             f'<div class="intent-existing-head"><h3>{t("Eigene Sensor-Intents", "Custom sensor intents")}</h3>'
