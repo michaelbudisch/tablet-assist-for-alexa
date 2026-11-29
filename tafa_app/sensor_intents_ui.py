@@ -186,7 +186,7 @@ def render_panel(token, lang, csrf, entities):
             f'placeholder="{esc(t("Wie viel Strom verbraucht die Wärmepumpe?", "How much electricity does the heat pump use?"))}">'
             f'{esc(chr(10).join(phrases))}</textarea>'
             '</label>'
-            f'<p class="intent-help">{t("Eine Formulierung pro Zeile. Für Zeiträume: {zeitraum}.", "One phrase per line. For periods use: {zeitraum}.")}</p>'
+            f'<p class="intent-help">{t("Eine Zeile pro Satzmuster. (A|B) = Alternative · [Wort] = optional · {zeitraum} = Zeitraum. Beispiel: (wie hoch ist|zeige mir) [die] Solarleistung [gerade|aktuell]", "One pattern per line. (A|B) = alternative · [word] = optional · {zeitraum} = period. Example: (what is|show me) [the] solar power [now|currently]")}</p>'
             '</section>'
         )
         sources = (
