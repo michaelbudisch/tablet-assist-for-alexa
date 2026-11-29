@@ -89,6 +89,19 @@ Sicherheitsprinzip: keine schreibenden HA-Services und insbesondere
 Wer Berechnungen in Scripts hat, kann deren Ergebnis vorher in einem
 geeigneten HA-Template-Helfer bereitstellen.
 
+**Mehrere Sprachvarianten pro Zeile (ab 0.4.89):** Die Formulierung
+`(nenne|zeige) [mir] [die] (Rücklauftemperatur|Rücklauf Temperatur)`
+entspricht vielen einfachen deutschen Sätzen. Klammern mit `|` bieten
+verpflichtende Alternativen; `[Wort]` beziehungsweise
+`[gerade|aktuell]` bedeuten einen optionalen Ausdruck. Auch
+`{zeitraum}` lässt sich damit kombinieren. Der Editor zeigt weiterhin
+den **einen** gespeicherten Satz mit den Varianten. TAFA normalisiert
+die Möglichkeiten, begrenzt das Aufblähen auf 192 Kombinationen pro
+Zeile und höchstens 1024 verschiedene Sätze pro Intent, prüft
+Kollisionen und lehnt ausführbare Regex, verschachtelte Ausdrücke,
+Schaltaufträge und unvollständige Klammern ab. Vorhandene einzelne
+Satzvarianten funktionieren unverändert.
+
 **Zeiträume und zwei Messwerte (seit 0.4.86):** Eine Sprachvariante wie
 `Wie viel Strom hat die Wärmepumpe {zeitraum} verbraucht?` erkennt
 `heute`, `diese Woche`, `diesen Monat` und `dieses Jahr` einschließlich
