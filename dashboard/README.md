@@ -1,5 +1,7 @@
 # Dynamically discovered TAFA automatic notices
 
+**Step-by-step:** [Create a custom notice (English)](../docs/en/automatic-notices.md) · [Eigene Benachrichtigung erstellen (Deutsch)](../docs/automatic-notices.md)
+
 TAFA Dashboard renders a card for each UI-managed Home Assistant automation
 in `automations.yaml` that explicitly calls either:
 

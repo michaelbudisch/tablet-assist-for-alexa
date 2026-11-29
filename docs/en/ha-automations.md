@@ -4,6 +4,8 @@
 
 **For fresh installations:** The TAFA App sets up its speech backend and dashboard. It does **not** import, rename, replace or enable existing private household automations. Washing machine, camera, greeting, quiet-hours and Alexa announcement automations require **user-specific HA entities and explicit configuration**.
 
+**Complete copy-and-adapt example:** [Create a custom TAFA automatic notification](automatic-notices.md), including discovery, Alexa recipients, event keys, opt-in controls, and troubleshooting.
+
 ## Recommended workflow
 
 1. Complete [TAFA Lokal](setup-guide.md), the Android Device Bridge and room audio pairing first; verify a physical spoken request and playback.

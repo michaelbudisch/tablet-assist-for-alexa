@@ -4,6 +4,8 @@
 
 **Für Neuinstallationen gilt:** Die TAFA-App richtet Sprachbackend und Dashboard ein. Sie übernimmt **keine** vorhandenen privaten Haushaltsautomationen, benennt sie nicht um und schaltet sie nicht automatisch ein. Automationen für Waschmaschine, Kameras, Begrüßungen, Ruhezeiten oder Alexa-Durchsagen benötigen **jeweils eigene HA-Entitäten und bewusste Freigaben**.
 
+**Neue Anleitung mit vollständigem YAML-Beispiel:** [Eigene automatische TAFA-Benachrichtigungen erstellen](automatic-notices.md) – dynamische Alexa-Geräte, Ereignisschlüssel, Empfängerverwaltung, Freigaben und Fehlersuche.
+
 ## Vorgehen
 
 1. Zunächst [TAFA Lokal](setup-guide.md), Android Device Bridge und den gewünschten Raum-Audioplayer vollständig einrichten und eine echte Frage erfolgreich abspielen.
