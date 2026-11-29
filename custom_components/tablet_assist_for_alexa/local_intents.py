@@ -52,8 +52,8 @@ def classify(text):
     if has(s,r'gestern|vorgestern|letzte\w* (?:woche|monat|jahr)|letzten \d+ tage|vergangen\w*|historisch\w*|naechste\w* (?:woche|monat|jahr)|in \d+ tagen|wochenende|montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag'):return None
     cost=has(s,r'kost\w*|preis\w*|strompreis\w*|stromkosten\w*|stromtarif\w*|teuer\w*|billig\w*|guenstig\w*|cent|euro')
     energy=has(s,r'verbrauch\w*|energie\w*|kilowattstunden?|kwh|kw h|ertrag\w*|erzeug\w*|produzier\w*|produkti\w*|bezog\w*|eingespeist')
-    electric=has(s,r'strom\w*|watt|kilowatt\w*|kwh|leistung\w*|energie\w*')
-    power=has(s,r'watt|kilowatt|leistung\w*')
+    electric=has(s,r'strom\w*|watt|kilowatt\w*|kwh|leistung\w*|wirkleistung\w*|wirk leistung\w*|energie\w*')
+    power=has(s,r'watt|kilowatt|leistung\w*|wirkleistung\w*|wirk leistung\w*')
     topics=[]
     for key,pat in (
         ('vorlauf',r'vorlauf\w*|heizungsvorlauf\w*'),
