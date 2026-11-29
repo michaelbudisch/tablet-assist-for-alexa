@@ -1,0 +1,49 @@
+"""Pure Control Center form tests; no real HA/Supervisor connection needed."""
+import importlib.util
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parents[1]
+SPEC = importlib.util.spec_from_file_location("sensor_intents_ui", ROOT/"tafa_app"/"sensor_intents_ui.py")
+ui = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(ui)
+
+
+class SensorIntentFormTests(unittest.TestCase):
+    def test_save_form_converts_phrases_and_checkboxes(self):
+        fields = {
+            "csrf":["test"],"lang":["de"],"tab":["intents"],"action":["intent_save"],
+            "intent_id":[""],"name":["Heizraum"],"entity_id":["sensor.test_thermometer"],
+            "phrases":["Wie warm ist der Heizraum?\nZeige die Heizraumtemperatur"],
+            "response":["Heizraum: {wert} {einheit}."],
+            "enabled":["1"],"infobox":["1"],
+        }
+        action, identifier, payload = ui.parse_form(fields)
+        self.assertEqual((action,identifier),("upsert",""))
+        self.assertEqual(len(payload["phrases"]),2)
+        self.assertTrue(payload["infobox"])
+        self.assertTrue(payload["enabled"])
+
+    def test_reject_extra_or_duplicate_form_fields(self):
+        with self.assertRaises(ValueError):
+            ui.parse_form({"csrf":["x"],"action":["intent_delete"],
+                           "intent_id":["f"*32],"malicious":["extra"]})
+        with self.assertRaises(ValueError):
+            ui.parse_form({"csrf":["x"],"action":["intent_save","intent_delete"]})
+
+    def test_render_escapes_sensor_and_intent_text(self):
+        sample={"items":[{"id":"a"*32, "name":"Heizraum <unsafe>", "entity_id":"sensor.test",
+                         "phrases":["Zeige mir den Wert <script>"],"response":"{wert}",
+                         "enabled":True,"infobox":True}]}
+        entities=[{"id":"sensor.test","name":"Sensor <script>","unit":"°C","state":"21","online":True}]
+        with patch.object(ui,"command",return_value=sample):
+            body=ui.render_panel("test-token","de","csrfvalue",entities)
+        self.assertIn("Heizraum &lt;unsafe&gt;",body)
+        self.assertNotIn("<unsafe>",body)
+        self.assertIn("Sensor &lt;script&gt;",body)
+        self.assertIn('name="phrases"',body)
+        self.assertIn("intent_delete",body)
+
+if __name__=="__main__":
+    unittest.main()
