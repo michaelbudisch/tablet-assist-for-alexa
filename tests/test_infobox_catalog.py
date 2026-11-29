@@ -21,7 +21,7 @@ class InfoboxCatalogTests(unittest.TestCase):
                 for mode in ("dashboard", "ambient"):
                     path = row[mode]
                     self.assertTrue(path.startswith(mode + "/"))
-                    self.assertTrue(re.fullmatch(r"[a-z-]+/[a-z-]+\\.js", path))
+                    self.assertTrue(re.fullmatch(r"[a-z-]+/[a-z-]+\.js", path))
                     self.assertTrue((ROOT / path).is_file())
 
 
