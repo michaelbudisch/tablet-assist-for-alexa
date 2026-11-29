@@ -12,5 +12,7 @@ COPY control_center.css control_center.js voice-manager.js voice-test.js brand.s
 # Fail container builds early if the module is not packaged.
 RUN python -c "from wyoming_picker import discover_wyoming_stt, save_wyoming_selection; print('TAFA Wyoming picker import OK')"
 COPY bundle ./bundle
+# Reject syntax errors in App UI and every bundled HA integration Python module at build time.
+RUN python -m compileall -q server.py sensor_intents_ui.py bundle
 EXPOSE 8099 5000
 CMD ["python", "server.py"]
