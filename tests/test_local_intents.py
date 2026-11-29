@@ -256,6 +256,90 @@ class CustomSensorIntents(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(self.manager.rows),1)
 
 
+    async def test_period_synonyms_two_sensor_values_and_missing_period(self):
+        month = "sensor.pump_month_kwh"
+        cost = "sensor.pump_month_eur"
+        day = "sensor.pump_day_kwh"
+        day_cost = "sensor.pump_day_eur"
+        for ident, amount, unit, title in (
+            (month, "16.247", "kWh", "Monatsverbrauch"),
+            (cost, "7.511794", "EUR", "Monatskosten"),
+            (day, "0.699", "kWh", "Tagesverbrauch"),
+            (day_cost, "0.271528", "EUR", "Tageskosten"),
+        ):
+            self.hass.states[ident] = NS(
+                state=amount,
+                attributes={"unit_of_measurement": unit},
+                name=title,
+            )
+        phrase = "Wie viel Strom hat die Wärmepumpe {zeitraum} verbraucht?"
+        row = dict(
+            name="Wärmepumpe",
+            entity_id="",
+            periods={
+                "heute":{"entity_id":day, "secondary_entity_id":day_cost},
+                "monat":{"entity_id":month, "secondary_entity_id":cost},
+            },
+            phrases=[phrase],
+            response="Die Wärmepumpe hat {zeitraum} {wert} {einheit} verbraucht. Kosten: {wert2} {einheit2}.",
+            enabled=True, infobox=True,
+        )
+        await self.manager.load()
+        new = await self.manager.edit("upsert", data=row)
+        self.assertEqual(new["items"][0]["periods"]["monat"]["entity_id"],month)
+        reader = local.LocalData(self.hass, {}, None, sensor_intents=self.manager)
+        for phrase,part,amount in (
+            ("Wie viel Strom hat die Wärmepumpe diesen Monat verbraucht?", "diesen Monat", "16,25"),
+            ("Wie viel Strom hat die Wärmepumpe im laufenden Monat verbraucht?", "diesen Monat", "16,25"),
+            ("Wie viel Strom hat die Wärmepumpe heute verbraucht?", "heute", "0,7"),
+            ("Wie viel Strom hat die Wärmepumpe in diesem Monat verbraucht?", "diesen Monat", "16,25"),
+        ):
+            with self.subTest(phrase=phrase):
+                matched = self.manager.match(phrase)
+                self.assertIsNotNone(matched)
+                answer,_ = await reader.handle("test",phrase,CTX)
+                self.assertIn(part,answer)
+                self.assertIn(amount,answer)
+                self.assertIn("EUR",answer)
+        pending = "Wie viel Strom hat die Wärmepumpe diese Woche verbraucht?"
+        self.assertIsNotNone(self.manager.match(pending))
+        answer,_=await reader.handle("test",pending,CTX)
+        self.assertIn("keine Datenquelle",answer)
+        resolved = self.manager.source_info(self.manager.match(pending),pending)
+        self.assertEqual(resolved["sources"],{})
+        ref = self.manager.source_info(self.manager.match("Wie viel Strom hat die Wärmepumpe diesen Monat verbraucht?"),
+                                      "Wie viel Strom hat die Wärmepumpe diesen Monat verbraucht?")
+        self.assertEqual(ref["sources"],{"sensor_custom":month, "sensor_secondary":cost})
+        with self.assertRaises(ValueError):
+            await self.manager.edit("upsert",data={
+                **row,"name":"Kollision",
+            })
+
+    async def test_period_aware_legacy_store_compatibility_and_safety(self):
+        old = dict(name="Heizraum",entity_id=self.entity,
+                   phrases=["Zeig mir die Heizraumtemperatur"],response="{wert} {einheit}",
+                   enabled=True,infobox=True)
+        self.manager.store.data={"items":[{"id":"a"*32,**old}]}
+        await self.manager.load()
+        self.assertEqual(len(self.manager.rows),1)
+        self.assertIn("°C",await self.manager.answer(
+            self.manager.match("Zeig mir die Heizraumtemperatur"),CTX,
+            "Zeig mir die Heizraumtemperatur"))
+        base = dict(name="Wärmepumpe",entity_id="",
+                    periods={"monat":{"entity_id":self.entity,"secondary_entity_id":""}},
+                    phrases=["Wärmepumpe {zeitraum} Stromverbrauch"],
+                    response="{wert} {einheit}",enabled=True,infobox=True)
+        for replace in (
+            {"phrases":["Wärmepumpe {zeitraum} einschalten"]},
+            {"response":"{wert2} {einheit2}"},
+            {"periods":{"monat":{"entity_id":"","secondary_entity_id":self.entity}}},
+            {"phrases":["{unknown} Stromverbrauch"]},
+        ):
+            with self.subTest(replace=replace),self.assertRaises(ValueError):
+                await self.manager.edit("upsert",data={**base,**replace})
+        self.assertEqual(len(self.manager.rows),1)
+
+
 class ContextAndLearning(unittest.IsolatedAsyncioTestCase):
     def test_followups(self):
         self.assertEqual(follow.resolve("vorlauf","Und der Rücklauf?"),"ruecklauf")
