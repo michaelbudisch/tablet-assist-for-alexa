@@ -168,7 +168,7 @@ def render_panel(token, lang, csrf, entities):
             f'placeholder="{esc(t("Zeige mir die Heizraumtemperatur", "Show me the basement temperature"))}">'
             f'{esc(chr(10).join(phrases))}</textarea></label>'
             f'<label><span>{t("Sprachantwort", "Spoken response")}</span>'
-            f'<input type="text" name="response" maxlength="220" required value="{esc(response)}"></label>'
+            f'<input type="text" name="response" maxlength="320" required value="{esc(response)}"></label>'
             '<p class="intent-hint">{wert} · {einheit} · {name} · {wert2} · {einheit2} · {name2} · {zeitraum} – ' +
             t("nur diese Textplatzhalter sind erlaubt. Die zweite Messgröße muss konfiguriert sein, sobald die Vorlage sie benutzt.", "Only these text placeholders are supported. Configure a second sensor whenever the reply uses it.") + '</p>'
             '<div class="intent-checks">'
