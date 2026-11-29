@@ -1,7 +1,9 @@
-"""Admin-managed, read-only sensor intents without regex or executable templates.
+"""Admin-managed, read-only sensor intents.
 
-Stored separately from system aliases and App settings so users can add
-utterances at runtime without replacing the native TAFA classifier.
+Exact phrases and a fixed {zeitraum} slot (today/week/month/year) can read
+one or two pre-aggregated Home Assistant sensors. No arbitrary regex, Jinja,
+code evaluation, service calls, Recorder calculations or inferred entities.
+Data is stored independently of built-in TAFA intents and App options.
 """
 import asyncio
 import math
@@ -19,9 +21,27 @@ MAX_PHRASES = 12
 DEFAULT_RESPONSE = "{name}: {wert} {einheit}."
 ENTITY = re.compile(r"^sensor\.[a-z0-9_]+$")
 VALID_ID = re.compile(r"^[0-9a-f]{32}$")
-TOKEN = re.compile(r"\{(?:wert|einheit|name)\}")
-# Exactly matched read-only requests. Mutations, commands, locations, history
-# and explanatory questions must never be silently hijacked.
+PERIODS = ("heute", "woche", "monat", "jahr")
+PERIOD_LABELS = {
+    "heute": "heute",
+    "woche": "diese Woche",
+    "monat": "diesen Monat",
+    "jahr": "dieses Jahr",
+}
+PERIOD_SYNONYMS = {
+    "heute": ("heute", "am heutigen tag", "heute bisher"),
+    "woche": ("diese woche", "dieser woche", "in dieser woche",
+              "in der aktuellen woche", "diese woche bisher"),
+    "monat": ("diesen monat", "diesem monat", "in diesem monat",
+              "im laufenden monat", "im aktuellen monat",
+              "diesen monat bisher"),
+    "jahr": ("dieses jahr", "diesem jahr", "in diesem jahr",
+             "im laufenden jahr", "im aktuellen jahr", "dieses jahr bisher"),
+}
+ALLOWED_TOKENS = frozenset(("wert", "einheit", "name", "wert2", "einheit2",
+                            "name2", "zeitraum"))
+TOKEN = re.compile(r"\{(wert2|einheit2|name2|wert|einheit|name|zeitraum)\}")
+SLOT = "{zeitraum}"
 UNSAFE = re.compile(
     r"\b(?:nicht|kein\w*|schalt\w*|einschalt\w*|ausschalt\w*|"
     r"stell\w*|setz\w*|steuer\w*|regel\w*|aktiviere\w*|"
@@ -33,74 +53,167 @@ UNSAFE = re.compile(
     r"warum|weshalb|wieso|erklaer\w*|bedeut\w*|"
     r"definition|formel|berechne\w*|passwort|geheimnis)\b"
 )
+DETECT = (
+    ("heute", re.compile(r"\b(?:heute|tagesverbrauch|tageskosten)\b")),
+    ("woche", re.compile(r"\b(?:woche\w*|wochenverbrauch|wochenkosten)\b")),
+    ("monat", re.compile(r"\b(?:monat\w*|monatsverbrauch|monatskosten|monatsbilanz)\b")),
+    ("jahr", re.compile(r"\b(?:jahr\w*|jahresverbrauch|jahreskosten|jahresbilanz)\b")),
+)
 
 
-def clean_phrase(value):
+def clean_phrase(value, allow_slot=False):
     if not isinstance(value, str) or len(value) > 140:
         raise ValueError("Sprachbefehl muss Text mit maximal 140 Zeichen sein.")
-    text = normalize(value)
-    text = re.sub(r"^(?:(?:hey )?(?:jarvis|jervis|tafa) |bitte )+", "", text)
-    if (not 3 <= len(text) <= 140 or len(text.split()) > 22
-            or UNSAFE.search(text)):
+    lowered = value.casefold()
+    if allow_slot and SLOT in lowered:
+        if lowered.count(SLOT) != 1:
+            raise ValueError("Nur ein {zeitraum}-Platzhalter pro Sprachvariante.")
+        raw = lowered.replace(SLOT, " tafazeitraumslot ")
+        if "{" in raw or "}" in raw:
+            raise ValueError("Unbekannter Platzhalter im Sprachbefehl.")
+        s = normalize(raw).replace("tafazeitraumslot", SLOT)
+    else:
+        if "{" in value or "}" in value:
+            raise ValueError("Nur {zeitraum} ist als Sprach-Platzhalter erlaubt.")
+        s = normalize(value)
+    s = re.sub(r"^(?:(?:hey )?(?:jarvis|jervis|tafa) |bitte )+", "", s)
+    if (not 3 <= len(s) <= 140 or len(s.split()) > 22
+            or UNSAFE.search(s.replace(SLOT, ""))):
         raise ValueError("Nur eindeutige, aktuelle Leseabfragen sind erlaubt.")
-    return text
+    return s
+
+
+def period_from_phrase(phrase):
+    hits = [period for period, pat in DETECT if pat.search(phrase)]
+    return hits[0] if len(hits) == 1 else None
+
+
+def validate_entity(raw, optional=False):
+    if raw == "" and optional:
+        return ""
+    if not isinstance(raw, str) or not ENTITY.fullmatch(raw):
+        raise ValueError("Es muss eine gültige sensor.*-Entität ausgewählt werden.")
+    return raw
 
 
 def validate_row(value):
     if not isinstance(value, dict):
         raise ValueError("Ungültiger Sensor-Intent.")
     name = value.get("name", "")
-    entity_id = value.get("entity_id", "")
     phrases = value.get("phrases", [])
     template = value.get("response", DEFAULT_RESPONSE)
     if (not isinstance(name, str) or not 2 <= len(name.strip()) <= 70
             or "\n" in name or "\r" in name):
         raise ValueError("Bezeichnung muss 2 bis 70 Zeichen haben.")
-    if not isinstance(entity_id, str) or not ENTITY.fullmatch(entity_id):
-        raise ValueError("Es muss ein Home-Assistant-Sensor ausgewählt werden.")
+    primary = validate_entity(value.get("entity_id", ""), optional=True)
+    secondary = validate_entity(value.get("secondary_entity_id", ""), optional=True)
+    if secondary and not primary:
+        raise ValueError("Zweiten Sensor nur zusammen mit dem ersten zuordnen.")
+    periods = value.get("periods", {})
+    if not isinstance(periods, dict) or set(periods) - set(PERIODS):
+        raise ValueError("Ungültige Zeiträume. Erlaubt: heute, woche, monat, jahr.")
+    clean_periods = {}
+    for period, pair in periods.items():
+        if not isinstance(pair, dict) or set(pair) - {"entity_id", "secondary_entity_id"}:
+            raise ValueError("Ein Zeitraum enthält ungültige Sensorfelder.")
+        first = validate_entity(pair.get("entity_id", ""), optional=True)
+        second = validate_entity(pair.get("secondary_entity_id", ""), optional=True)
+        if second and not first:
+            raise ValueError("Zeitbereich benötigt zuerst einen Hauptsensor.")
+        if first:
+            clean_periods[period] = {"entity_id": first, "secondary_entity_id": second}
+    if not primary and not clean_periods:
+        raise ValueError("Mindestens einen Sensor oder einen Zeitbereich zuordnen.")
     if not isinstance(phrases, list) or not 1 <= len(phrases) <= MAX_PHRASES:
         raise ValueError("1 bis 12 Sprachvarianten sind erlaubt.")
-    cleaned = [clean_phrase(phrase) for phrase in phrases]
+    cleaned = [clean_phrase(x, allow_slot=True) for x in phrases]
     if len(set(cleaned)) != len(cleaned):
         raise ValueError("Doppelte Sprachvarianten sind nicht erlaubt.")
-    if (not isinstance(template, str) or not 1 <= len(template) <= 220
+    if any(SLOT in x for x in cleaned) and not clean_periods:
+        raise ValueError("Für {zeitraum} muss mindestens ein Zeitraum konfiguriert sein.")
+    if (not isinstance(template, str) or not 1 <= len(template) <= 320
             or "\n" in template or "\r" in template
             or "{" in TOKEN.sub("", template)
             or "}" in TOKEN.sub("", template)):
-        raise ValueError("Nur {wert}, {einheit} und {name} sind als Platzhalter erlaubt.")
+        raise ValueError("Nur {wert}, {einheit}, {name}, {wert2}, {einheit2}, {name2}, {zeitraum} erlaubt.")
+    if any(token in template for token in ("{wert2}", "{einheit2}", "{name2}")):
+        pairs = ([{"entity_id": primary, "secondary_entity_id": secondary}] if primary else [])
+        pairs += list(clean_periods.values())
+        if not all(pair["secondary_entity_id"] for pair in pairs):
+            raise ValueError("Antwort enthält zweite Sensorwerte, aber ein zweiter Sensor fehlt.")
     if not isinstance(value.get("enabled", True), bool) or not isinstance(value.get("infobox", True), bool):
         raise ValueError("Aktivierung und Infobox müssen boolesch sein.")
     return {
-        "name": name.strip(),
-        "entity_id": entity_id,
-        "phrases": cleaned,
-        "response": template,
-        "enabled": value.get("enabled", True),
-        "infobox": value.get("infobox", True),
+        "name": name.strip(), "entity_id": primary, "secondary_entity_id": secondary,
+        "periods": clean_periods, "phrases": cleaned, "response": template,
+        "enabled": value.get("enabled", True), "infobox": value.get("infobox", True),
     }
+
+
+def expanded_phrases(row):
+    for phrase in row["phrases"]:
+        if SLOT in phrase:
+            for period, variants in PERIOD_SYNONYMS.items():
+                for variant in variants:
+                    yield phrase.replace(SLOT, variant), period
+        else:
+            yield phrase, period_from_phrase(phrase) if row["periods"] else None
+
+
+def index_rows(rows):
+    result = {}
+    for row in rows:
+        if not row["enabled"]:
+            continue
+        for phrase, period in expanded_phrases(row):
+            previous = result.get(phrase)
+            if previous and previous[0]["id"] != row["id"]:
+                raise ValueError("Eine Sprachvariante wird bereits von einem anderen Intent benutzt.")
+            result[phrase] = (row, period)
+    return result
 
 
 def display_value(state):
     raw = str(state.state).strip()
     try:
-        value = float(raw)
-        if math.isfinite(value):
-            number = f"{value:.2f}".rstrip("0").rstrip(".")
-            return number.replace(".", ",")
+        val = float(raw)
+        if math.isfinite(val):
+            return f"{val:.2f}".rstrip("0").rstrip(".").replace(".", ",")
     except (TypeError, ValueError, OverflowError):
         pass
     return raw[:100]
 
 
-def render_response(row, state):
-    if not state or str(state.state).lower() in ("", "unknown", "unavailable", "none"):
+def valid_state(state):
+    return (state is not None and str(state.state).lower() not in
+            ("", "unknown", "unavailable", "none"))
+
+
+def choose_pair(row, period):
+    if period:
+        return row["periods"].get(period)
+    if row["entity_id"]:
+        return {"entity_id": row["entity_id"],
+                "secondary_entity_id": row["secondary_entity_id"]}
+    return None
+
+
+def render_response(row, states, period=None):
+    if not states or not valid_state(states[0]):
         return row["name"] + ": Der Sensor ist momentan nicht verfügbar."
-    unit = str(state.attributes.get("unit_of_measurement") or "")[:24]
+    secondary = states[1] if len(states) > 1 else None
+    if len(states) > 1 and not valid_state(secondary):
+        return row["name"] + ": Der zweite Sensor ist momentan nicht verfügbar."
     fields = {
-        "wert": display_value(state), "einheit": unit, "name": row["name"]
+        "name": row["name"],
+        "zeitraum": PERIOD_LABELS.get(period, "aktuell"),
+        "wert": display_value(states[0]),
+        "einheit": str(states[0].attributes.get("unit_of_measurement") or "")[:24],
+        "wert2": display_value(secondary) if secondary else "",
+        "einheit2": str(secondary.attributes.get("unit_of_measurement") or "")[:24] if secondary else "",
+        "name2": str(secondary.name)[:80] if secondary else "",
     }
-    return TOKEN.sub(lambda match: fields[match.group(0)[1:-1]],
-                     row["response"]).strip()[:500]
+    return TOKEN.sub(lambda match: fields[match.group(1)], row["response"]).strip()[:700]
 
 
 class SensorIntents:
@@ -108,6 +221,7 @@ class SensorIntents:
         self.hass = hass
         self.store = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}.sensor_intents")
         self.rows = []
+        self.index = {}
         self.lock = asyncio.Lock()
 
     async def load(self):
@@ -118,53 +232,73 @@ class SensorIntents:
             try:
                 if not isinstance(row, dict) or not VALID_ID.fullmatch(str(row.get("id", ""))):
                     continue
-                validated = validate_row(row)
-                valid.append({"id": row["id"], **validated})
+                valid.append({"id": row["id"], **validate_row(row)})
             except (ValueError, TypeError):
                 continue
         self.rows = valid
+        self.index = index_rows(valid)
 
     def snapshot(self):
-        return {"items": [dict(row, phrases=list(row["phrases"])) for row in self.rows],
-                "limit": MAX_ITEMS, "phrase_limit": MAX_PHRASES}
+        return {"items": [dict(row, phrases=list(row["phrases"]),
+                               periods={k:dict(v) for k,v in row["periods"].items()})
+                          for row in self.rows],
+                "limit": MAX_ITEMS, "phrase_limit": MAX_PHRASES, "periods": list(PERIODS)}
 
-    def match(self, phrase):
+    def match_details(self, phrase):
         try:
-            normalized = clean_phrase(phrase)
+            return self.index.get(clean_phrase(phrase))
         except ValueError:
             return None
-        for row in self.rows:
-            if row["enabled"] and normalized in row["phrases"]:
-                return row
-        return None
 
-    async def answer(self, row, context):
-        entity = row["entity_id"]
+    def match(self, phrase):
+        match = self.match_details(phrase)
+        return match[0] if match else None
+
+    def source_info(self, row, phrase):
+        details = self.match_details(phrase)
+        period = details[1] if details else None
+        pair = choose_pair(row, period)
+        if pair is None:
+            return {"period": period, "sources": {}}
+        sources = {"sensor_custom":pair["entity_id"]}
+        if pair.get("secondary_entity_id"):
+            sources["sensor_secondary"] = pair["secondary_entity_id"]
+        return {"period": period, "sources": sources}
+
+    async def answer(self, row, context, phrase=None):
+        selection = self.source_info(row, phrase or row["phrases"][0])
+        period = selection["period"]
+        sources = selection["sources"]
+        if not sources:
+            return ("Für " + PERIOD_LABELS.get(period, "diese Abfrage") +
+                    " ist noch keine Datenquelle konfiguriert.")
+        ids = list(sources.values())
         if context.user_id is not None:
             user = await self.hass.auth.async_get_user(context.user_id)
-            if not user or not user.permissions.check_entity(entity, POLICY_READ):
-                return row["name"] + ": Zugriff auf den Sensor nicht erlaubt."
-        return render_response(row, self.hass.states.get(entity))
+            if not user or any(not user.permissions.check_entity(entity, POLICY_READ)
+                               for entity in ids):
+                return row["name"] + ": Zugriff auf die Sensoren nicht erlaubt."
+        states = [self.hass.states.get(entity) for entity in ids]
+        return render_response(row, states, period)
 
     async def edit(self, action, identifier="", data=None):
         async with self.lock:
             rows = [dict(row) for row in self.rows]
-            current = next((i for i, row in enumerate(rows) if row["id"] == identifier), None)
+            current = next((i for i,row in enumerate(rows) if row["id"] == identifier), None)
             if action == "upsert":
                 validated = validate_row(data)
                 if current is None and identifier:
                     raise ValueError("Der Sensor-Intent existiert nicht.")
-                if not self.hass.states.get(validated["entity_id"]):
-                    raise ValueError("Der ausgewählte Home-Assistant-Sensor ist nicht vorhanden.")
-                occupied = {p for row in rows if row["id"] != identifier for p in row["phrases"]}
-                if any(p in occupied for p in validated["phrases"]):
-                    raise ValueError("Ein Sprachbefehl wird bereits von einem anderen Intent verwendet.")
+                all_ids = [x for pair in ([validated] + list(validated["periods"].values()))
+                           for x in (pair["entity_id"], pair["secondary_entity_id"]) if x]
+                if any(self.hass.states.get(entity) is None for entity in all_ids):
+                    raise ValueError("Ein ausgewählter Home-Assistant-Sensor existiert nicht.")
                 if current is None:
                     if len(rows) >= MAX_ITEMS:
                         raise ValueError("Maximale Anzahl Sensor-Intents erreicht.")
-                    rows.append({"id": uuid4().hex, **validated})
+                    rows.append({"id":uuid4().hex, **validated})
                 else:
-                    rows[current] = {"id": identifier, **validated}
+                    rows[current] = {"id":identifier, **validated}
             elif action in ("delete", "toggle"):
                 if current is None:
                     raise ValueError("Der Sensor-Intent existiert nicht.")
@@ -174,6 +308,7 @@ class SensorIntents:
                     rows[current]["enabled"] = not rows[current]["enabled"]
             else:
                 raise ValueError("Unbekannte Sensor-Intent-Aktion.")
-            await self.store.async_save({"items": rows})
-            self.rows = rows
+            index = index_rows(rows)
+            await self.store.async_save({"items":rows})
+            self.rows, self.index = rows, index
             return self.snapshot()
