@@ -114,7 +114,7 @@ class SensorIntentFormTests(unittest.TestCase):
         self.assertIn("Standby", page)
         self.assertIn("intent_toggle", page)
         self.assertIn("intent_delete", page)
-        self.assertEqual(page.count('name="intent_id"'), 5)
+        self.assertEqual(page.count('name="intent_id"'), 7)
 
     def test_reject_extra_or_duplicate_form_fields(self):
         with self.assertRaises(ValueError):
