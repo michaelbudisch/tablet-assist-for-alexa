@@ -47,6 +47,25 @@ class InfoboxAssets(unittest.TestCase):
             self.assertNotIn("sensor.heizol_shelly_",
                              (BOX/mode/"heating-oil.js").read_text())
 
+    def test_requested_sensor_is_primary_and_secondary_metrics_never_wrap(self):
+        # Both standalone renderers keep the queried metric out of the rail.
+        for mode in ("ambient", "dashboard"):
+            source = (BOX/mode/"standard.js").read_text()
+            with self.subTest(mode=mode):
+                self.assertIn("const primary=sources.find(", source)
+                self.assertIn("key!==topicKey", source)
+                self.assertIn("tafa-primary-value", source)
+                self.assertIn("tafa-sensor-rail", source)
+                self.assertIn("flex-wrap:nowrap", source)
+                self.assertIn("overflow-x:auto", source)
+
+        # The integrated voice reply renderer must share the same hierarchy.
+        source = (ROOT/"custom_components"/"tablet_assist_for_alexa"/"frontend"/"response_overlay.js").read_text()
+        self.assertIn("const primaryKey=metrics.includes(data.topic)?data.topic:null", source)
+        self.assertIn("const extras=metrics.filter(key=>key!==primaryKey)", source)
+        self.assertIn("flex-wrap:nowrap;overflow-x:auto", source)
+        self.assertIn("primary-value", source)
+
     @unittest.skipUnless(shutil.which("node"), "Node.js not installed")
     def test_js_module_syntax(self):
         for mode in ("ambient", "dashboard"):
