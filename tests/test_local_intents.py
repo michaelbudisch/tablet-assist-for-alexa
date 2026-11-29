@@ -149,6 +149,23 @@ class Operations(unittest.IsolatedAsyncioTestCase):
         await shop.shopping(hass,"todo.example","remove","Milch",CTX)
         self.assertFalse(rows)
 
+    async def test_grid_power_uses_configured_sensor_without_llm(self):
+        entity = "sensor.any_valid_meter"
+        hass = NS(states={entity:NS(state="867.0",attributes={"unit_of_measurement":"W"})},
+                  services=NS(async_call=AsyncMock()))
+        reader = local.LocalData(hass,{"sources":{"netz":entity}},None)
+        for sentence in (
+            "Zeige mir die aktuelle Wirkleistung",
+            "Wie hoch ist die Netzleistung?",
+            "Wie viel Watt beziehen wir gerade?",
+        ):
+            answer, keep = await reader.handle(sentence,sentence,CTX)
+            with self.subTest(sentence=sentence):
+                self.assertIn("867",answer)
+                self.assertIn("Watt",answer)
+                self.assertFalse(keep)
+        hass.services.async_call.assert_not_awaited()
+
     async def test_unconfigured_and_permission(self):
         hass=NS(auth=NS(async_get_user=AsyncMock(return_value=NS(permissions=NS(check_entity=lambda *a:False)))),states={},services=NS(async_call=AsyncMock()))
         reader=local.LocalData(hass,{},None)
