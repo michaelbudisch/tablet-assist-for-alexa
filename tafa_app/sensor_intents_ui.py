@@ -162,7 +162,7 @@ def render_panel(token, lang, csrf, entities):
             f'value="{esc(name)}" placeholder="{esc(t("z. B. Heizraumtemperatur", "e.g. basement temperature"))}"></label>'
             + sensor_field("entity_id", t("Aktueller Hauptsensor (optional bei Zeiträumen)","Current primary sensor (optional for periods)"), entity)
             + sensor_field("secondary_entity_id", t("Aktueller Zusatzsensor (optional)","Current extra sensor (optional)"), secondary)
-            + period_editor
+            + period_editor +
             f'<label><span>{t("Sprachbefehle (max. 12) – {zeitraum} für variable Zeitangaben", "Voice phrases (max. 12) – {zeitraum} for variable time periods")}</span>'
             f'<textarea name="phrases" required rows="4" maxlength="1900" '
             f'placeholder="{esc(t("Zeige mir die Heizraumtemperatur", "Show me the basement temperature"))}">'
