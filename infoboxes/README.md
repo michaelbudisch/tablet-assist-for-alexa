@@ -51,6 +51,28 @@ Named heating sensor keys: `oil_volume`, `oil_days`, `oil_daily`,
 checks entity read permissions for the receiving Home Assistant user.
 Neither renderer controls a device or supplies arbitrary sensor IDs.
 
+## Queried sensor values vs supplemental values
+
+General sensor infoboxes (the voice response overlay and the portable
+`standard.js` renderers) keep the **requested sensor's value as the
+primary reading**. Only an explicitly identified, readable source matching
+`data.topic` may be promoted; do not infer the main value from the first
+entry of an arbitrary `sources` dictionary.
+
+- Primary reading: large text and accessible label; keep the unit and
+  use Home Assistant's current entity state.
+- Supplemental readings: smaller, quieter cards in one non-wrapping,
+  horizontally scrollable row. Portrait tablets must not display a
+  second row. The focused rail also supports keyboard scrolling.
+- Remove the primary sensor from the supplementary cards. Do not display
+  a fabricated value if the requested source is missing.
+- Dashboard and Ambient styles stay independent; switch, heating/oil,
+  waste and camera feature templates retain their own layout.
+
+The distributable voice overlay is also mirrored in
+`tafa_app/bundle/tablet_assist_for_alexa/frontend/response_overlay.js`.
+Update both copies whenever changing their shared sensor presentation.
+
 ## International reuse
 
 Use English for paths, filenames, function names, developer comments,
