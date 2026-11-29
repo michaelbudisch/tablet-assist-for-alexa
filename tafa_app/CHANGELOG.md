@@ -1,3 +1,9 @@
+## 0.4.84
+
+- Native TAFA read-only intent recognition now handles "Wirkleistung", "Netzleistung" and common household watt/power questions directly through the configured `netz` source, without an LLM fallback.
+- Device-specific queries (washing machine, heat pump, solar) and ambiguous or explanatory questions remain separate; regression coverage added.
+- Integration version 0.5.18. Existing dashboard resources, entity mappings and automations are preserved; restart Home Assistant Core after updating the TAFA App to activate the refreshed Python backend.
+
 ## 0.4.83
 
 - New read-only, permission-scoped TAFA `waste_collection_read` service. Home Assistant automations and scripts can use the same configured sources and collection date logic as the TAFA speech router.
