@@ -4,6 +4,17 @@
 
 **Versionsquellen statt veralteter fester Zahlen:** Die aktuelle **TAFA-App** steht in [`tafa_app/config.yaml`](../tafa_app/config.yaml), die **HA-Integration** in [`manifest.json`](../custom_components/tablet_assist_for_alexa/manifest.json), die **Device Bridge** in [`android/VERSION`](../android/VERSION) und der **GPU Worker** in [`worker/VERSION`](../worker/VERSION). Ein signiertes Android-Release kann sich vom Quellcode unterscheiden.
 
+## Aktueller Entwicklungsstand (App 0.4.90 / Integration 0.5.23)
+
+Der gesicherte Migrationszweig enthält zusätzliche Diagnose, Legacy-Analyse,
+Hinweis-/Test-Versand und Sensorqualitätsanzeigen. Vor einer Veröffentlichung
+müssen alle GitHub Actions für den finalen Commit grün sein. Das GitHub-Merging
+allein installiert noch keine neue App oder Integration auf dem privaten HA.
+Bei einer Installation die App und die mitgelieferte HA-Integration getrennt
+auf den erwarteten Versionsstand prüfen und danach den notwendigen
+HA-Core-Neustart durchführen. Die privaten Dashboard-Module werden nicht
+automatisch aktualisiert.
+
 ## Automatisierte Prüfungen
 
 GitHub Actions prüft je nach Workflow u. a. Python/JavaScript-/Shell-Syntax, HA-Integrations- und Proxmox-Installertests, App-Installations-/Rollback-Logik, GPU-Worker-Skripte, Android-Build und Port-/Konfigurationsverträge. Für öffentlich verlinkte Anleitungen gibt es jetzt **`python tests/test_docs_public.py`** (relative Links, persönliche Standardwerte, wichtige Setup-Verträge) zusätzlich zu **`python tests/check_sources.py`**.

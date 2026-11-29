@@ -1,3 +1,12 @@
+## 0.4.90
+
+- HA-Integration **0.5.23**: zeitlich begrenzte, admin-only Sprachdiagnose mit klarer Trennung nicht korrelierbarer STT-/TTS-Ereignisse; keine Transkripte oder Audiodaten werden gespeichert.
+- Neuer Intent-Muster-Tester, schreibgeschützte Analyse bisheriger TAFA-Konversationsgruppen und aktuelle Sensorzustands-/Aktualitätsindikatoren.
+- Benachrichtigungen: begrenzte Zustellversuchs-Historie (Annahme durch HA ist keine Alexa-Wiedergabebestätigung) und ausdrücklicher Testversand mit Sicherheitsabfrage sowie Sperrzeit.
+- Multiroom-Isolationstests, reduzierte CPU-Last der versteckten Ambient-Sphere, gemessene Draw-/FPS-Werte und ein erster Infobox-Vorlagenkatalog.
+- Konsolidierter Release-Qualitätsworkflow; Integration und App-Bundle werden synchron gehalten. Bestehende Intents, HA-Automationen und persönliche Dashboards werden nicht automatisch überschrieben.
+- **Migration:** Im produktiven HA sind ein App-Update, die Übernahme der Integration und ein einmaliger HA-Core-Neustart erforderlich; Legacy-Satzgruppen werden zunächst nicht deaktiviert.
+
 ## 0.4.89
 
 - **Spoken phrase alternatives:** custom sensor intents now accept Home Assistant-style `(A|B)` required choices, `[optional]` optional words and `[A|B]` optional choices, compatible with the existing `{zeitraum}` slot.
