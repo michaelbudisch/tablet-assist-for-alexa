@@ -92,3 +92,44 @@ Die neue Hinweisverwaltung ist für **selbstständig ausgelöste Alexa-Ansagen**
 Beim Abfallkalender sind daher die Automation für **Sprachabfragen**, das **Datenleseskript** und die Automation für **Müllabholung morgen** bewusst getrennt. Die öffentliche TAFA-Integration installiert oder aktiviert deine privaten Haushaltsautomationen nicht.
 
 Persönliche Gerätekennungen, Tokens und private Sensor-IDs gehören nicht in GitHub-Beispiele.
+
+
+## Beispiel: Post-Erkennung aus einer Kamera-Automation
+
+Eine Post-/Paketerkennung ist **keine eigene Alexa-Ausgaberoutine**. Die Kamera- oder
+Vision-Automation prüft zunächst den Bildinhalt und entscheidet, ob ein
+Pakettransport oder eine Ablage ausreichend belegt ist. Erst bei einem
+bestätigten Treffer erfolgt die Übergabe an das zentrale Hinweissystem:
+
+~~~yaml
+# Aktion innerhalb des bestätigten Treffer-Zweigs einer eigenen
+# Kamera-/Vision-Automation – nicht als vollständige Automation verwenden.
+- action: tablet_assist_for_alexa.announce
+  data:
+    event: post
+    text: "Es sieht so aus, als wäre eine Lieferung angekommen."
+    rooms: []
+~~~
+
+Die eigentliche Kameraerkennung und ihre Bedingungen gehören weiter in die
+eigene Home-Assistant-Automation. **Nicht allein wegen eines gelben Fahrzeugs
+oder einer vagen KI-Vermutung eine Zustellung behaupten.** Für produktive
+Erkennung strukturierte Paketmerkmale, textliche Bestätigung, Negationen,
+Testereignis-Ausschluss und Dublettenprüfung vor der Aktion berücksichtigen.
+
+Der feste Schlüssel \`post\` macht die Automation in **TAFA Dashboard →
+Einstellungen → Automatische Hinweise** sichtbar. Dort werden statt einer
+festen Liste von Echo-Geräten die Alexa-Empfänger sowie Zeitfenster,
+Aktivierung und Wiederholsperre zentral verwaltet. Der Zeitfilter soll nicht
+zusätzlich fest in die Kamera-Automation geschrieben werden, sonst kann die
+Dashboard-Einstellung diese Grenzen nicht erweitern.
+
+Für einen manuellen Funktionstest kann ein separates HA-Skript denselben
+\`event: post\` verwenden. Es unterliegt dann ebenfalls der Freigabe,
+Ruhezeit, DND-Prüfung und Wiederholsperre. Es sollte nicht zusätzlich eine
+zweite unabhängig konfigurierte Alexa-Nachricht versenden.
+
+Diese Kamera-Automation ist **nicht Teil einer TAFA-Neuinstallation**. Welche
+Ring-/Kamera-Ereignisse und Vision-Merkmale verfügbar sind, hängt von der
+eigenen Home-Assistant-Installation ab. Die TAFA-Ausgabe benötigt dafür
+keine privaten Kameranamen, Zugangsdaten oder festgelegten Echo-Entitäten.

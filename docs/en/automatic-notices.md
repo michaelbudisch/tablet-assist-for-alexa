@@ -92,3 +92,42 @@ If the card does not appear, check:
 An **automatic notice** is an unsolicited scheduled or state-triggered announcement through Alexa. It is **not** the same as asking TAFA a spoken question. To implement a custom spoken question, create a separate HA conversation automation and return a conversation response, optionally using a read-only TAFA data service and a separate infobox renderer. For example, the private waste-collection setup uses \`tablet_assist_for_alexa.waste_collection_read\` and an editable HA conversation automation; the proactive waste pickup reminder is a different automation.
 
 The core TAFA integration does not install, rename or enable user-owned household automations. Device IDs and notification credentials should never be committed to this public repository.
+
+
+## Example: post or parcel alerts from a camera automation
+
+A post/parcel detector is **not a separate Alexa output pipeline**.
+Your camera or vision automation must first assess the captured scene and
+decide whether carrying or placing a parcel is sufficiently supported.
+Only an approved match calls TAFA's central announcement service:
+
+~~~yaml
+# Action inside the confirmed-detection branch of your own
+# camera/vision automation; this is not a complete automation.
+- action: tablet_assist_for_alexa.announce
+  data:
+    event: post
+    text: "It looks like a delivery has arrived."
+    rooms: []
+~~~
+
+Keep the detection logic in its own HA automation. **Do not assert a delivery
+solely because a yellow vehicle appeared or the vision model was unsure.**
+A robust automation checks structured parcel evidence, corroborating
+description, explicit negations, test-event exclusions, and duplicate
+camera events *before* this action.
+
+The literal \`post\` key makes the automation appear in **TAFA Dashboard →
+Settings → Automatic notices**. TAFA then manages discovered Alexa
+recipients, permitted time window, opt-in and repeat cooldown. Do not
+add a second hardcoded clock restriction in the camera automation if
+you want the dashboard time window to be authoritative.
+
+A separate manual-test script can call the same \`event: post\`. It then
+respects recipient selection, DND, quiet hours and cooldown, rather than
+bypassing those safeguards with a second direct notification route.
+
+This camera automation is **not installed by TAFA** and depends on the
+user's actual camera/vision integrations and their available events.
+No private camera IDs, authentication tokens or hardcoded Echo targets
+belong in the public example.

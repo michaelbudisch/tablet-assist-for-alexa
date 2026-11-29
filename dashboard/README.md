@@ -33,3 +33,6 @@ its `ereignis: abfall` value remains stable.
 
 Frontend module: `dashboard/notice-settings.js` on GitHub and
 `/config/www/tafa/modules/notice-settings.js` in a private HA dashboard.
+
+
+Camera-based announcements can use the same automatic notice service; see [Post/parcel example (English)](../docs/en/automatic-notices.md#example-post-or-parcel-alerts-from-a-camera-automation) or [Post-Erkennung (Deutsch)](../docs/automatic-notices.md#beispiel-post-erkennung-aus-einer-kamera-automation).
