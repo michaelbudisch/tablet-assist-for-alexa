@@ -46,7 +46,7 @@ _LOGGER = logging.getLogger(__name__)
 ANNOUNCE_SCHEMA = vol.Schema({
     vol.Required("text"): vol.All(cv.string, vol.Length(min=1, max=500)),
     vol.Optional("rooms", default=[]): vol.All(cv.ensure_list, [vol.In(ROOMS)], vol.Length(max=len(ROOMS))),
-    vol.Optional("event", default=""): vol.In(("", *AUTOMATIC_NOTICE_EVENTS)),
+    vol.Optional("event", default=""): vol.Any("", vol.Match(r"^[a-z][a-z0-9_]{0,47}$")),
 })
 
 async def async_setup(hass: HomeAssistant, config):
@@ -100,6 +100,31 @@ async def async_setup_entry(hass, entry):
         event = call.data.get("event", "")
         if not msg or not cfg.get("mp3_base") or not cfg.get("public_audio_base"):
             raise HomeAssistantError("Configure optional Alexa announcements first.")
+        # New user-authored notice types are opt-in by event. The existing six
+        # German legacy notice scripts retain their prior helper-based gate.
+        # This keeps new automations from sending announcements before they
+        # have been configured in the TAFA dashboard.
+        custom_notice = bool(event and event not in AUTOMATIC_NOTICE_EVENTS)
+        if custom_notice:
+            from homeassistant.util import dt as dt_util
+            preferences = entry.options.get("automatic_notice_settings", {})
+            preferences = preferences.get(event) if isinstance(preferences, dict) else None
+            if not isinstance(preferences, dict) or preferences.get("enabled") is not True:
+                raise HomeAssistantError("Automatic notice is not enabled.")
+            master = hass.states.get("input_boolean.tafa_automatische_hinweise")
+            if master is not None and master.state != "on":
+                raise HomeAssistantError("Automatic notices are disabled.")
+            clock = dt_util.now().strftime("%H:%M")
+            start, end = preferences.get("start", ""), preferences.get("end", "")
+            if not (isinstance(start, str) and isinstance(end, str)
+                    and (start == end or
+                         (start <= clock < end if start < end else
+                          clock >= start or clock < end))):
+                raise HomeAssistantError("Automatic notice is outside its time window.")
+            cooldown = 10 if preferences.get("priority") == "Hoch" else 30
+            fired = hass.data.setdefault(DOMAIN, {}).setdefault("automatic_notice_last_sent", {})
+            if dt_util.utcnow().timestamp() - fired.get(event, 0) < cooldown * 60:
+                raise HomeAssistantError("Automatic notice cooldown is active.")
         # Event-managed notifications resolve only explicitly opted-in Alexa
         # devices from HA's actual entity/device registry. Legacy room
         # announcements keep their existing, compatible room mapping.
@@ -129,6 +154,8 @@ async def async_setup_entry(hass, entry):
                 raise HomeAssistantError("Targets became quiet or unavailable.")
             await hass.services.async_call("notify", "send_message",
                 {"entity_id":targets, "message":f'<audio src="{url}"/>'}, blocking=True, context=call.context)
+            if custom_notice:
+                fired[event] = dt_util.utcnow().timestamp()
 
     reminders = Reminders(hass, entry, cfg)
     learning = Learning(hass, entry, cfg)

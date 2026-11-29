@@ -1,3 +1,10 @@
+## 0.4.82
+
+- TAFA automatic notice management discovers linked UI-managed HA automations dynamically by their real TAFA notice script/service calls and event keys; no fixed list of six types in the dashboard.
+- Arbitrary validated event identifiers have independent opt-in, time window, priority and Alexa recipients in TAFA integration options.
+- Newly authored event types cannot send until enabled and configured. Existing German notice helpers and speech routes keep their behavior.
+- New dashboard setting source under /config/www/tafa/modules/notice-settings.js is independent of the Alexa device registry.
+
 ## 0.4.81
 
 - Automatisch erkannte Alexas verwenden nach Möglichkeit denselben `speak`-Kanal, der bereits für TAFA MP3-Audio funktionierte. Falls ein Gerät nur `announce` unterstützt, wird dieser genutzt.
