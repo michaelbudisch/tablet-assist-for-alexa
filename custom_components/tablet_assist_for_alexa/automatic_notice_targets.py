@@ -16,7 +16,7 @@ from .const import DOMAIN
 
 COMMAND = DOMAIN + "/automatic_notice_targets"
 EVENTS = frozenset(("abfall", "waschen", "spuelen", "solar", "wallbox", "regen"))
-ENTITY = re.compile(r"^notify\\.[a-z0-9_]+$")
+ENTITY = re.compile(r"^notify[.][a-z0-9_]+$")
 
 
 def discover_targets(hass):
