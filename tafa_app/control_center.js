@@ -1,7 +1,7 @@
 /* Accessible, progressive-enhancement tabs. Never removes or resets form fields. */
 (() => {
   "use strict";
-  const ids = ["overview", "connections", "setup", "features", "devices", "maintenance", "voice"];
+  const ids = ["overview", "connections", "setup", "features", "intents", "devices", "maintenance", "voice"];
   const tabs = ids.map(id => document.getElementById("tab-" + id));
   const panels = ids.map(id => document.getElementById(id));
   if (tabs.some(tab => !tab) || panels.some(panel => !panel)) return;
@@ -163,6 +163,16 @@
       for (const option of selector.options) {
         option.hidden = Boolean(option.value && query && !option.textContent.toLocaleLowerCase().includes(query));
       }
+    });
+  });
+
+  // Deleting a custom sensor intent is permanent; normal edits/toggles do not prompt.
+  document.querySelectorAll("form.intent-delete-form").forEach(form => {
+    form.addEventListener("submit", event => {
+      const question = en
+        ? "Delete this sensor intent and its voice phrases permanently?"
+        : "Diesen Sensor-Intent mit allen Sprachvarianten endgültig löschen?";
+      if (!window.confirm(question)) event.preventDefault();
     });
   });
 
