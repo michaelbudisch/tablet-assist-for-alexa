@@ -43,6 +43,7 @@ from speech_source import load_options, load_supervisor_options, private_http_or
 from feature_center import (discover_entities, discover_notify_services, render_feature_center,
                             render_announcement_rooms, save_source_group,
                             save_announcement_room, active_dashboard_modules, add_dashboard_module)
+from sensor_intents_ui import render_panel as render_sensor_intents, parse_form as parse_sensor_intent_form, command as sensor_intent_command
 
 LOG=logging.getLogger("tafa.app")
 CONFIG=Path("/homeassistant")
@@ -57,7 +58,7 @@ FINALIZER_LOCK=threading.Lock()
 SETUP_GENERATION=0
 CPU_THREAD=None
 FINALIZER_THREAD=None
-APP_VERSION="0.4.83"
+APP_VERSION="0.4.85"
 
 def _json_url(url,token="",timeout=2):
     hdr={"Authorization":"Bearer "+token} if token else {}
@@ -558,11 +559,12 @@ def display(message="",lang="de",default_tab="overview",review=None):
     active_modules = active_dashboard_modules(TOKEN)
     features_panel = (render_feature_center(saved_options,lang,CSRF,entities,can_read,active_modules)
                       + render_announcement_rooms(saved_options,lang,CSRF,entities,discover_notify_services(TOKEN)))
+    intents_panel = render_sensor_intents(TOKEN,lang,CSRF,entities)
     return render_dashboard(
         pipeline=pipeline,
         lang=lang, version=APP_VERSION, default_tab=default_tab,
         message=message, repo=REPO, csrf=CSRF,
-        cards=cards, picker=picker, connection_panel=connection_panel, import_panel=import_panel, devices_panel=devices_panel, voice_panel=voice_panel, features_panel=features_panel, checks=checks,
+        cards=cards, picker=picker, connection_panel=connection_panel, import_panel=import_panel, devices_panel=devices_panel, voice_panel=voice_panel, features_panel=features_panel, intents_panel=intents_panel, checks=checks,
         options={**saved_options, **preferences}, setup=setup,
         links=links, latest=latest, cache_info=cache_info,
         note=note, install=install, retry_button=retry_button,
@@ -691,7 +693,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.respond_json({"error": "Voice action unavailable"}, 503)
         lang="en" if fields.get("lang")==["en"] else "de"
         tab=fields.get("tab",["maintenance"])[0]
-        if tab not in ("overview","connections","setup","features","devices","maintenance","voice"):
+        if tab not in ("overview","connections","setup","features","intents","devices","maintenance","voice"):
             tab="maintenance"
         try:
             action=fields.get("action",["backend"])[0]
@@ -879,6 +881,14 @@ class Handler(BaseHTTPRequestHandler):
             elif action=="device_delete":
                 msg=remove_device(fields)
                 tab="devices"
+            elif action in ("intent_save", "intent_delete", "intent_toggle"):
+                operation, identifier, payload = parse_sensor_intent_form(fields)
+                sensor_intent_command(TOKEN, operation, identifier, payload)
+                tab = "intents"
+                msg = ("Sensor-Intent gespeichert. Ohne Neustart aktiv. / Sensor intent saved and active immediately."
+                       if operation == "upsert" else
+                       "Sensor-Intent gelöscht. / Sensor intent deleted." if operation == "delete"
+                       else "Sensor-Intent umgeschaltet. / Sensor intent toggled.")
             elif action=="feature_sources":
                 entities, ok = discover_entities(TOKEN)
                 changes = save_source_group(fields, load_options(), entities)
