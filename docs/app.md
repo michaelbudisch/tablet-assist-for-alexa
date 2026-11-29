@@ -42,6 +42,42 @@ Die bisherigen internen Formate sources_json und rooms_json bleiben aus Kompatib
 
 **Updates:** TAFA speichert Dashboard-Einstellungen unabhängig vom Programmcode. Bei älteren Konfigurationen werden gültige Einstellungen einzeln übernommen. Vor einem neuen Speichern wird die vorherige Konfiguration gesichert. Das private Lovelace-Dashboard und bestehende Automationen werden nicht verändert.
 
+## Sprachbefehle & Intents – eigene Sensorfragen
+
+Im **TAFA Control Center → Sprachbefehle & Intents** lassen sich neue,
+**nur lesende** Home-Assistant-Sensorabfragen erstellen, ändern,
+deaktivieren und löschen. Dafür ist **keine neue Automation** und nach der
+einmaligen Installation von Integration 0.5.19 **kein Core-Neustart** nötig.
+
+1. **Neuen Sensor-Intent erstellen:** Bezeichnung wählen, eine vorhandene
+   `sensor.*`-Entität auswählen und eigene Sprachvarianten eintragen
+   (eine pro Zeile, maximal zwölf; die Zuordnung ist unabhängig von
+   den festen System-Datenquellen).
+2. Die **Sprachantwort** enthält nur die Textplatzhalter `{name}`,
+   `{wert}` und `{einheit}`, etwa
+   `Im Heizraum sind es {wert} {einheit}.`.
+3. **Sensor-Infobox anzeigen** aktivieren, wenn neben der Sprachantwort
+   die allgemeine TAFA-Sensor-Infobox mit großem Hauptwert erscheinen soll.
+4. **Speichern**: Der neue Eintrag gilt sofort und bleibt über HA- und
+   App-Updates erhalten. Bestehende Einträge lassen sich aufklappen,
+   ändern, deaktivieren oder nach Rückfrage löschen.
+
+TAFA prüft die exakt konfigurierten Sprachvarianten **vor** den
+eingebauten Sensor-Intents und dem LLM-Fallback. Eine eigene Phrase hat
+also Vorrang vor einem gleichlautenden System-Intent; doppelte eigene
+Phrasen werden blockiert. Die aktuelle Sensorentität wird erst beim
+Aufruf gelesen, mit den normalen HA-Leseberechtigungen. Nicht verfügbare
+Sensoren werden klar gemeldet; es werden keine Werte erfunden.
+
+Die Konfiguration befindet sich in Home Assistants eigenem
+`Store` (`tablet_assist_for_alexa.<config_entry>.sensor_intents`),
+nicht in `configuration.yaml`, nicht im Dashboard-JavaScript und nicht
+in der TAFA-App-Konfigurationsdatei. Sie wird über den admin-geschützten
+WebSocket-Befehl `tablet_assist_for_alexa/sensor_intents` bearbeitet.
+Zulässig sind nur Sensorwerte; freie Python-/Jinja-Ausführung,
+Geräte-Schaltbefehle, Erinnerungen oder historische Fragen werden
+nicht als solche Lese-Intents gespeichert.
+
 ## Updates und vorhandene Installationen
 
 TAFA aktualisiert nur die von **dieser App** verwaltete, unveränderte Integration und legt vor dem Austausch eine Sicherung unter `<HA-Konfiguration>/.tafa/rollback` an. Von Marketplace/HACS oder manuell verwaltete Integrationen werden nicht still überschrieben. Nach Backend-Updates HA Core einmal neu starten. Bereits vorhandene Automatisierungen, eigene Dashboards und andere Assist-Pipelines nicht automatisch löschen oder migrieren.
