@@ -50,6 +50,36 @@ class SensorIntentFormTests(unittest.TestCase):
         self.assertIn('name="period_monat_secondary_entity_id"',page)
         self.assertIn("{zeitraum}",page)
 
+    def test_helper_rules_editor_and_status_inputs(self):
+        fields = {
+            "csrf":["test"],"lang":["de"],"tab":["intents"],
+            "action":["intent_save"],"intent_id":[""],
+            "name":["Wärmepumpenstörung"],"entity_id":["binary_sensor.pump_fault"],
+            "secondary_entity_id":[""], "phrases":["Hat die Wärmepumpe eine Störung"],
+            "response":["Status: {status}"],"enabled":["1"],"infobox":["1"],
+            "rule_0_state":["on"],"rule_0_response":["Störung erkannt."],
+            "rule_1_state":["off"],"rule_1_response":["Keine Störung vorhanden."],
+            "unavailable_response":["Keine aktuellen Störungsdaten."],
+            "stale_after_minutes":["30"],"stale_response":["Sensorwert veraltet."],
+        }
+        operation,_,row=ui.parse_form(fields)
+        self.assertEqual(operation,"upsert")
+        self.assertEqual(row["state_rules"][1]["state"],"off")
+        self.assertEqual(row["stale_after_minutes"],30)
+        self.assertEqual(row["unavailable_response"],"Keine aktuellen Störungsdaten.")
+        with patch.object(ui,"command",return_value={"items":[]}):
+            text=ui.render_panel("token","de","csrf",[
+                {"id":"binary_sensor.pump_fault","name":"Pump fault","unit":"","online":True},
+                {"id":"input_number.pump_goal","name":"Goal","unit":"°C","online":True},
+            ])
+        self.assertIn("binary_sensor.pump_fault",text)
+        self.assertIn("input_number.pump_goal",text)
+        self.assertIn("rule_0_state",text)
+        self.assertIn("stale_after_minutes",text)
+        self.assertIn("/config/helpers",text)
+        with self.assertRaises(ValueError):
+            ui.parse_form({**fields,"stale_after_minutes":["nan"]})
+
     def test_reject_extra_or_duplicate_form_fields(self):
         with self.assertRaises(ValueError):
             ui.parse_form({"csrf":["x"],"action":["intent_delete"],
