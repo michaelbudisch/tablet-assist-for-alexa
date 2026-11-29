@@ -1,3 +1,21 @@
+waste_collection_read:
+  name: Read waste collection schedule
+  description: Read TAFA-configured waste collection sensors for an editable HA conversation automation, without creating reminders or announcements.
+  fields:
+    kind:
+      required: true
+      selector:
+        select:
+          options:
+            - restmuell
+            - bioabfall
+            - papier
+            - wertstoff
+            - muell_naechste
+            - muell_uebersicht
+            - muell_heute
+            - muell_morgen
+
 announce:
   fields:
     text:

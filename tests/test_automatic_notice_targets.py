@@ -12,7 +12,7 @@ SOURCE=INTEGRATION/"automatic_notice_targets.py"
 tree=ast.parse(SOURCE.read_text(encoding="utf-8"))
 parts=[node for node in tree.body
        if isinstance(node, ast.Assign)
-       and any(isinstance(t,ast.Name) and t.id in ("ENTITY", "EVENTS") for t in node.targets)
+       and any(isinstance(t,ast.Name) and t.id in ("ENTITY", "EVENTS", "EVENT_KEY", "TIME") for t in node.targets)
        or isinstance(node,ast.FunctionDef) and node.name in
           ("discover_targets", "active_targets", "saved_selections", "legacy_selections")]
 ns={"re":re,"json":json}

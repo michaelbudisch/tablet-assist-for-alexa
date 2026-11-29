@@ -6,7 +6,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 BOX = ROOT/"infoboxes"
-TYPES = ("switch-status.js", "heating-oil.js", "standard.js", "camera.js")
+TYPES = ("switch-status.js", "heating-oil.js", "standard.js", "camera.js", "waste.js")
 
 
 class InfoboxAssets(unittest.TestCase):
@@ -34,7 +34,7 @@ class InfoboxAssets(unittest.TestCase):
         theme = (BOX/"dashboard"/"theme.js").read_text()
         self.assertIn("applyDashboardInfoboxTheme", theme)
         self.assertIn("--tafa-ib-surface", theme)
-        for filename in ("switch-status.js", "heating-oil.js", "camera.js"):
+        for filename in ("switch-status.js", "heating-oil.js", "camera.js", "waste.js"):
             module = (BOX/"dashboard"/filename).read_text()
             self.assertIn("var(--tafa-ib-", module)
             self.assertNotIn("var(--card-background-color", module)

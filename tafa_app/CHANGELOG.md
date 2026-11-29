@@ -1,3 +1,10 @@
+## 0.4.83
+
+- New read-only, permission-scoped TAFA `waste_collection_read` service. Home Assistant automations and scripts can use the same configured sources and collection date logic as the TAFA speech router.
+- Distinct waste collection infobox backend event type for the TAFA dashboard and Ambient renderers, without an automatic Alexa notification.
+- Automatic-notice cards now come from the user's actual linked Home Assistant automations rather than six frontend-coded types; each event has its own opt-in settings and Alexa recipients.
+- Existing German private automations and legacy sentence handling remain compatible. Integration version 0.5.17.
+
 ## 0.4.82
 
 - TAFA automatic notice management discovers linked UI-managed HA automations dynamically by their real TAFA notice script/service calls and event keys; no fixed list of six types in the dashboard.
