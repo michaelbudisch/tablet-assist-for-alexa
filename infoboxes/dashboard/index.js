@@ -6,7 +6,7 @@ export {applyDashboardInfoboxTheme};
 const renderers=Object.freeze({
   switch:()=>import("./switch-status.js?v=0.5.23"),
   heating:()=>import("./heating-oil.js?v=0.5.23"),
-  waste:()=>import("./waste.js?v=0.5.25"),
+  waste:()=>import("./waste.js?v=0.5.30"),
   standard:()=>import("./standard.js?v=0.5.28"),
   camera:()=>import("./camera.js?v=0.5.23"),
 });
