@@ -156,6 +156,10 @@ async def automatic_notice_targets_command(hass, connection, msg):
             "events": sorted(valid_events),
             "settings": {event: options.get(event, {}) for event in valid_events},
             "legacy_events": sorted(EVENTS),
+            "history": (hass.data.get(DOMAIN, {}).get("notice_history").snapshot()
+                        if hass.data.get(DOMAIN, {}).get("notice_history") else {
+                            "items": [], "delivery_receipts": False,
+                            "scope": "tablet_assist_for_alexa.announce"}),
         })
         return
     event = msg.get("event")

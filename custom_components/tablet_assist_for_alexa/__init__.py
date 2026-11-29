@@ -1,6 +1,7 @@
 """Tablet speech processing and optional Alexa announcements."""
 import asyncio
 import logging
+from time import monotonic
 from pathlib import Path
 
 import aiohttp
@@ -37,6 +38,7 @@ from .learning_ws import learning_command
 from .sensor_intents import SensorIntents
 from .sensor_intents_ws import sensor_intents_command
 from .voice_diagnostics import VoiceDiagnostics
+from .notice_history import NoticeHistory
 from .voice_diagnostics_ws import voice_diagnostics_command
 from .web_search import search_command
 from .web_article import article_read_command
@@ -101,7 +103,7 @@ async def async_setup_entry(hass, entry):
     lock = asyncio.Lock()
     session = async_get_clientsession(hass)
 
-    async def announce(call: ServiceCall):
+    async def _announce_impl(call: ServiceCall, attempt):
         msg = call.data["text"].strip()
         event = call.data.get("event", "")
         if not msg or not cfg.get("mp3_base") or not cfg.get("public_audio_base"):
@@ -140,9 +142,12 @@ async def async_setup_entry(hass, entry):
                 return active_targets(hass, selections[event])
             return allowed_targets(cfg.get("rooms") or {}, call.data["rooms"], hass.states.get)
         async with lock:
+            attempt["stage"] = "select"
             targets = resolve_targets()
+            attempt["target_count"] = len(targets)
             if not targets:
                 raise HomeAssistantError("No enabled announcement targets.")
+            attempt["stage"] = "generate"
             try:
                 async with session.post(cfg["mp3_base"]+"/generate",
                     json={"text":msg, "profile":cfg["hardware_profile"], "voice_variant":cfg["voice_variant"],
@@ -158,10 +163,32 @@ async def async_setup_entry(hass, entry):
             targets = resolve_targets()
             if not targets:
                 raise HomeAssistantError("Targets became quiet or unavailable.")
+            attempt["stage"] = "delivery"
+            attempt["target_count"] = len(targets)
             await hass.services.async_call("notify", "send_message",
                 {"entity_id":targets, "message":f'<audio src="{url}"/>'}, blocking=True, context=call.context)
+            attempt["stage"] = "accepted"
             if custom_notice:
                 fired[event] = dt_util.utcnow().timestamp()
+
+    async def announce(call: ServiceCall):
+        attempt = {"stage": "validate", "target_count": 0}
+        started = monotonic()
+        status = "accepted"
+        try:
+            await _announce_impl(call, attempt)
+        except Exception:
+            # Never store arbitrary exception messages: they may contain
+            # URLs, tokens or user-authored speech content.
+            status = "rejected" if attempt["stage"] in ("validate", "select") else "failed"
+            raise
+        finally:
+            history = hass.data.get(DOMAIN, {}).get("notice_history")
+            if history is not None:
+                history.record(event=call.data.get("event", ""),
+                               stage=attempt["stage"], status=status,
+                               target_count=attempt["target_count"],
+                               duration_ms=round((monotonic()-started)*1000))
 
     reminders = Reminders(hass, entry, cfg)
     learning = Learning(hass, entry, cfg)
@@ -170,6 +197,7 @@ async def async_setup_entry(hass, entry):
     await sensor_intents.load()
     data = hass.data.setdefault(DOMAIN, {})
     data.setdefault("voice_diagnostics", VoiceDiagnostics())
+    data.setdefault("notice_history", NoticeHistory())
     data[entry.entry_id] = LocalData(hass, cfg, reminders, learning, sensor_intents)
     # TAFA betreibt Audio und Wakeword ausschließlich im eigenen Namensraum.
     from .relay.relay_room_adapter import setup_room_audio

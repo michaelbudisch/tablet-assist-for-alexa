@@ -38,6 +38,8 @@ jobs:
         run: |
           python -m unittest discover -s tests -p 'test_voice_diagnostics.py' -v
           python -m unittest discover -s tests -p 'test_local_intents.py' -v
+      - name: Notification history privacy and retention
+        run: python -m unittest discover -s tests -p 'test_notice_history.py' -v
       - name: Multiroom isolation, Ambient and template contract
         run: |
           python -m unittest discover -s tests -p 'test_room_audio_health.py' -v

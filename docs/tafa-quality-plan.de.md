@@ -71,8 +71,12 @@ Stand: 29. November 2026. Der Entwicklungsbranch dieses Plans ist
 
 - Bereits vorhanden: dynamische Discovery der TAFA-Hinweisarten,
   Empfänger und deren Freigabe; damit keine hardcodierten Echo-Namen
-- Noch offen: echte Zustellquittungen des Ausgabegeräts,
-  begrenzte Zustellhistorie, Testsendung pro Hinweisart
+- Neue begrenzte Zustellversuchs-Historie: Status pro über
+  `tablet_assist_for_alexa.announce` gesendetem Auftrag, HA-Übergabe und
+  Fehlerphase, ohne Text und Audiodatei, nur im RAM (max. 64/24 h).
+  Direkte Legacy-Skripte sind noch nicht abgedeckt.
+- Noch offen: echte Zustellquittungen der Alexa-Geräte und explizite
+  Testsendung pro Hinweisart
 - Für Sensoren mindestens `verfügbar`, `unavailable/unknown` und
   `veraltet` getrennt darstellen; Statistikfehler nur dann ausweisen,
   wenn Recorder/Statistikdiagnose sie tatsächlich belegt
