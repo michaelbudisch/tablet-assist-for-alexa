@@ -69,6 +69,23 @@ Phrasen werden blockiert. Die aktuelle Sensorentität wird erst beim
 Aufruf gelesen, mit den normalen HA-Leseberechtigungen. Nicht verfügbare
 Sensoren werden klar gemeldet; es werden keine Werte erfunden.
 
+**HA-Helfer als Intent-Bausteine (seit 0.4.87):** Die Datenquellen-Auswahl
+umfasst neben Sensoren auch lesbare Home-Assistant-Helfer wie
+`binary_sensor.*`, `input_number.*`, `input_select.*` und
+`input_boolean.*`. Der Link **Helfer in Home Assistant verwalten**
+führt zur Helferübersicht. Dort bleiben Berechnungen und Logik im
+Template-, Statistik-, Verlaufs- oder Zähler-Helfer; TAFA liest ausschließlich
+dessen Endzustand. Bei Bedarf lassen sich bis zu vier **exakte Statusregeln**
+(z. B. `on`, `off`, `Boost`, `Standby`) mit eigenen Sprachantworten,
+eine Meldung für nicht verfügbare Sensoren und eine maximale
+**Messwert-Aktualität** mit Warntext ergänzen. In Antwortvorlagen ist
+zusätzlich `{status}` erlaubt. Statusregeln und Datenquellen sind
+live editierbar, keine Automationen oder Core-Neustarts nötig.
+Sicherheitsprinzip: keine schreibenden HA-Services und insbesondere
+**keine Ausführung frei ausgewählter HA-Scripte durch Sensorabfragen**.
+Wer Berechnungen in Scripts hat, kann deren Ergebnis vorher in einem
+geeigneten HA-Template-Helfer bereitstellen.
+
 **Zeiträume und zwei Messwerte (seit 0.4.86):** Eine Sprachvariante wie
 `Wie viel Strom hat die Wärmepumpe {zeitraum} verbraucht?` erkennt
 `heute`, `diese Woche`, `diesen Monat` und `dieses Jahr` einschließlich
