@@ -1,54 +1,33 @@
-# TAFA Dashboard · Automatic Notices
+# Dynamically discovered TAFA automatic notices
 
-This optional dashboard module is a reusable administrative UI for
-per-event Alexa announcement recipients. Source names and identifiers
-are English; user-facing labels are offered in German and English.
+TAFA Dashboard renders a card for each UI-managed Home Assistant automation
+in `automations.yaml` that explicitly calls either:
 
-## Integration
+- `script.tafa_automatischer_hinweis` with the literal `ereignis` key
+- `tablet_assist_for_alexa.announce` with the literal `event` key
 
-Copy `notice-settings.js` to `/config/www/tafa/modules/notice-settings.js`
-in the private TAFA dashboard. The dashboard settings router loads this
-module when the **Automatic notices** tab is opened:
+Nested `choose` and `if` actions are scanned as well. The index contains
+only automation ID/name, enabled state and the literal event key. It never
+transmits secrets, trigger conditions or announcement content.
 
-```js
-import("/local/tafa/modules/notice-settings.js?v=0.5.24")
-  .then(module => module.mountNoticeSettings(card, container));
-```
+The frontend contains **no fixed list of six notice categories**.
+New keys, such as `water_leak`, appear automatically after creating
+an automation with a matching action. New keys are initially disabled
+and cannot announce until the user explicitly sets recipients, time
+window, priority and enabled state. The integration validates the event
+name and the live Alexa entity registry; DND and quiet schedules still
+apply. Local legacy notices remain compatible with existing helpers.
 
-The module uses the authenticated WebSocket
-`tablet_assist_for_alexa/automatic_notice_targets` command and does
-not embed OAuth tokens, private addresses, device names, speaker IDs,
-or a predefined list of Alexa models or rooms.
+This discovery indexes UI-managed `automations.yaml`; packages and
+Jinja-templated event names are not auto-indexed. Custom automations
+using direct `tablet_assist_for_alexa.announce` calls should use a
+literal `event` key to qualify. Avoid sending events outside their own
+declared settings. The TAFA API does not turn off underlying HA
+automations: 'Enabled' controls the announcement delivery only.
 
-## Discovery and privacy
+For private German Home Assistant automations such as
+`TAFA Hinweis · Müllabholung morgen`, the action may stay German and
+its `ereignis: abfall` value remains stable.
 
-The TAFA integration identifies devices by Home Assistant registry
-metadata: the `alexa_devices` platform and a related `notify` entity
-with `translation_key: speak` (preferred for existing TAFA MP3 playback)
-or `announce` as a fallback. Device names, areas, DND switches and
-optional quiet hours are read from Home Assistant, not guessed from
-German entity name suffixes. New devices appear on every list request
-but are **never automatically enabled** as announcement destinations.
-
-A `save` WebSocket command stores the explicitly selected notify
-entity IDs per event in TAFA integration options. The existing 255-byte
-`input_text.tafa_hinweis_*` helpers retain only event activation, time
-window and priority (and legacy room settings for compatibility).
-
-Automatic notice events: `abfall`, `waschen`, `spuelen`, `solar`,
-`wallbox`, `regen`. They are internal wire identifiers compatible
-with previous local user automations. Custom German automation display
-names are not renamed.
-
-The central HA script `script.tafa_automatischer_hinweis` calls
-`tablet_assist_for_alexa.announce` with `event` and `rooms`. For
-explicitly configured events, the integration chooses only selected
-and currently permitted Alexa targets, checks DND and quiet hours,
-and uses the existing configured Qwen/MP3 announcement pipeline.
-Unmigrated events use their previous room mapping.
-
-Regular users may view current automation status; only an
-authenticated HA administrator may edit recipients. If an installation
-does not have the private TAFA dashboard, recipients can still be
-managed by using the supported websocket command in an administrator
-UI. No device control or announcement occurs during discovery.
+Frontend module: `dashboard/notice-settings.js` on GitHub and
+`/config/www/tafa/modules/notice-settings.js` in a private HA dashboard.

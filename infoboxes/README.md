@@ -97,3 +97,13 @@ appearance. The dashboard host loads `dashboard/index.js` and calls
 Frontend build: **0.5.23**. No backend version change required for this
 presentation-only refactor; TAFA app **0.4.78** and HA integration
 **0.5.12** retain their existing interfaces.
+
+## Waste collection (two independent renderers)
+
+The `waste` card uses `infoboxes/ambient/waste.js` and
+`infoboxes/dashboard/waste.js`. These independently styled, display-only
+components receive already authorized sensor sources from the backend,
+never a hardcoded household sensor. Add questions and phrasings in the
+user's own Home Assistant conversation automation, and use the
+`tablet_assist_for_alexa.waste_collection_read` service for accurate
+read-only answers.

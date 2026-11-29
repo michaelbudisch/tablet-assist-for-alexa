@@ -2,14 +2,8 @@
  * Discover Alexa announcers from the authenticated TAFA integration.
  * No speaker names, Alexa entity suffixes or HA room lists are hardcoded.
  */
-const EVENTS=[
-  ["abfall","Müllabholung","Waste collection"],
-  ["waschen","Waschmaschine","Washing machine"],
-  ["spuelen","Spülmaschine","Dishwasher"],
-  ["solar","Solarüberschuss","Solar surplus"],
-  ["wallbox","Wallbox","Wallbox"],
-  ["regen","Regen","Rain"]
-];
+// Notice cards are discovered from the automations that actually call TAFA.
+// New event types require no frontend changes.
 const t=(de,en)=>((navigator.language||"de").toLowerCase().startsWith("de")?de:en);
 const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=String(text);return n;};
 const help=(cls,text)=>el("p",cls,text);
@@ -72,13 +66,25 @@ function discover(root,card,detail){
     }finally{masterInput.disabled=false;}
   };
   heading.append(refresh);header.append(heading,master,
-    help("",t("TAFA erkennt Durchsagegeräte automatisch aus der Alexa-Integration. Neue Geräte sind zunächst nicht ausgewählt. Nicht stören und verfügbare Ruhepläne werden bei jeder Ansage geprüft.","TAFA discovers Alexa announcement devices automatically. New devices are not selected until you opt in. Do not disturb and configured quiet schedules are checked before each announcement.")),status);
+    help("",t("Automationen mit TAFA-Hinweisaktionen erscheinen automatisch. Neue Alexa-Geräte sind zunächst nicht ausgewählt; Ruhezeiten und Bitte nicht stören werden beim Senden geprüft.","Automations using TAFA notices appear automatically. Newly discovered Alexa devices are not opted in; quiet hours and Do Not Disturb are respected.")),status);
   wrap.append(header);
   const available=Array.isArray(detail.targets)?detail.targets:[];
   if(!available.length)wrap.append(help("tn-warning",t("Keine Alexa-Durchsagegeräte in Home Assistant gefunden. Bitte zuerst eine Alexa-Integration mit Durchsage-Entitäten einrichten.","No Alexa announcement devices found in Home Assistant. Set up an Alexa integration providing announcement entities first.")));
-  for(const [event,de,en] of EVENTS){
-    const conf=config(card.h,event),item=el("section","tn-card");item.dataset.tafaEvent=event;
-    const head=el("div","tn-top");head.append(el("h3",null,t(de,en)));
+  const notices=Array.isArray(detail.notices)?detail.notices:[];
+  if(!notices.length)wrap.append(help("tn-warning",t("Keine mit TAFA-Hinweisen verknüpfte HA-Automation gefunden. Lege eine Automation an, die script.tafa_automatischer_hinweis mit einem festen Ereignisschlüssel aufruft.","No HA automation linked to TAFA notices was found. Create an automation calling script.tafa_automatischer_hinweis with a literal event key.")));
+  for(const notice of notices){
+    const event=notice.event;
+    const conf={...config(card.h,event),...(detail.settings?.[event]||{})};
+    const item=el("section","tn-card");item.dataset.tafaEvent=event;
+    const head=el("div","tn-top");head.append(el("h3",null,notice.name||event));
+    const linked=el("a",null,t("Automation bearbeiten","Edit automation"));
+    linked.href=notice.automation_id?"/config/automation/edit/"+encodeURIComponent(notice.automation_id):"#";
+    linked.target="_blank";linked.rel="noopener noreferrer";
+    linked.style.cssText="font-size:11px;color:#79d5dc;text-decoration:underline";
+    if(!notice.automation_id){linked.removeAttribute("href");linked.style.opacity=".5";}
+    const meta=el("small",null,event+" · "+(notice.enabled?t("Automation aktiv","Automation enabled"):t("Automation deaktiviert","Automation disabled")));
+    meta.style.cssText="color:#9ac1cc;font-size:11px;line-height:1.4";
+    head.append(meta,linked);
     const enabled=el("label","tn-check"),box=el("input");box.type="checkbox";box.checked=conf.enabled===true;
     enabled.append(box,el("span",null,t("Einschalten","Enabled")));head.append(enabled);item.append(head);
     const controls=el("div","tn-controls");
@@ -109,9 +115,8 @@ function discover(root,card,detail){
     }
     item.append(grid);
     const actions=el("div","tn-actions"),save=el("button","tn-primary",t("Einstellungen speichern","Save settings")),message=el("span","tn-status");
-    if(!card.h.states?.["input_text.tafa_hinweis_"+event]){
-      save.disabled=true;message.textContent=t("HA-Helfer für dieses Ereignis fehlt","HA helper missing for this event");
-    }
+    // New event keys are stored directly in the TAFA integration options.
+    // The legacy input_text helper is optional and only synchronized when present.
     save.onclick=async()=>{
       const targets=[...grid.querySelectorAll("input:checked")].map(x=>x.value);
       if(box.checked&&!targets.length){
@@ -123,14 +128,15 @@ function discover(root,card,detail){
       try{
         // Store Alexa selection first; enabling the notice only happens if
         // its recipients have been accepted by the integration.
+        const settings={enabled:box.checked,start:from.value,end:until.value,priority:priority.value};
+        const helper="input_text.tafa_hinweis_"+event;
+        const hasLegacy=Boolean(card.h.states?.[helper]);
+        const legacyJson=hasLegacy?JSON.stringify({...config(card.h,event),...settings}):"";
+        if(legacyJson.length>255)throw new Error("Home Assistant helper would exceed 255 characters");
         await card.h.callWS({type:"tablet_assist_for_alexa/automatic_notice_targets",
-          action:"save",event,targets});
-        const next={...conf,enabled:box.checked,start:from.value,end:until.value,
-          priority:priority.value};
-        const json=JSON.stringify(next);
-        if(json.length>255)throw new Error("Home Assistant helper would exceed 255 characters");
-        await card.h.callService("input_text","set_value",{
-          entity_id:"input_text.tafa_hinweis_"+event,value:json});
+          action:"save",event,targets,settings});
+        if(hasLegacy)await card.h.callService("input_text","set_value",{
+          entity_id:helper,value:legacyJson});
         message.textContent=t("Gespeichert · ","Saved · ")+targets.length+
           t(" Alexa-Ziele"," Alexa targets");
       }catch(error){
