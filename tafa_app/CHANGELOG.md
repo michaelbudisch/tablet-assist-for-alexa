@@ -1,3 +1,9 @@
+## 0.4.89
+
+- **Spoken phrase alternatives:** custom sensor intents now accept Home Assistant-style `(A|B)` required choices, `[optional]` optional words and `[A|B]` optional choices, compatible with the existing `{zeitraum}` slot.
+- Strict bounded phrase expansion (192 per row / 1024 distinct per intent), collision detection and read-only safety remain enforced. Existing custom intent data is unchanged and all edits remain live after a one-time Core restart to load integration **0.5.22**.
+- Control Center's guided editor explains the pattern syntax. The same syntax enables safe migration of more legacy sentence triggers without manually listing each utterance.
+
 ## 0.4.88
 
 - Redesigned **Sprachbefehle & Intents** as a compact, searchable overview: existing intents appear immediately in a two-column list; creation is an opt-in expandable card rather than a large empty form.
