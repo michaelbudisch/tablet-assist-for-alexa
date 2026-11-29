@@ -132,16 +132,37 @@ export function mountStandard(root,card,data,onClose,options={}){
   const close=node("button","hz-ambient-info-x","✕");
   close.type="button";close.setAttribute("aria-label","Infobox schließen");
   close.onclick=()=>onClose?.();header.append(left,close);root.append(header);
+  const fmt=typeof options.formatValue==="function"?options.formatValue:
+    state=>String(state?.state??"—")+(state?.attributes?.unit_of_measurement?" "+state.attributes.unit_of_measurement:"");
+  const sources=data.sources&&typeof data.sources==="object"?Object.entries(data.sources):[];
+  const topicKey=String(data.topic||"").toLowerCase();
+  // Only the specifically requested, configured sensor becomes the hero.
+  const primary=sources.find(([key,id])=>key===topicKey&&typeof id==="string"&&
+    validSensor(id)&&card.h?.states?.[id]);
+  if(info)info.dataset.primaryMetric=primary?"1":"0";
+  if(primary){
+    const [key,id]=primary,state=card.h.states[id],definition=DETAILS[key];
+    const hero=node("section","tafa-primary-reading");
+    const label=node("div","tafa-primary-label");
+    const glyph=node("ha-icon");glyph.setAttribute("icon",definition?.[1]||"mdi:gauge");
+    label.append(glyph,node("span",null,definition?.[0]||String(key).replace(/_/g," ")));
+    const valueLine=node("div","tafa-primary-value-line");
+    const text=displayValue(state,fmt),unit=available(state)?String(state.attributes?.unit_of_measurement||"").trim():"";
+    if(unit&&text.endsWith(" "+unit)){
+      valueLine.append(node("strong","tafa-primary-value",text.slice(0,-unit.length-1)),
+        node("span","tafa-primary-unit",unit));
+    }else valueLine.append(node("strong","tafa-primary-value",text));
+    hero.append(label,valueLine);root.append(hero);
+  }
   if(message)root.append(node("div","hz-ambient-info-message",message));
   const ring=appendCameraPreview(root,card,data,info);
 
-  const fmt=typeof options.formatValue==="function"?options.formatValue:
-    state=>String(state?.state??"—")+(state?.attributes?.unit_of_measurement?" "+state.attributes.unit_of_measurement:"");
-  const sources=data.sources&&typeof data.sources==="object"?Object.entries(data.sources).slice(0,6):[];
-  const readings=sources.filter(([,id])=>typeof id==="string"&&validSensor(id)&&card.h?.states?.[id]);
+  const readings=sources.filter(([key,id])=>key!==topicKey&&typeof id==="string"&&
+    validSensor(id)&&card.h?.states?.[id]).slice(0,6);
   if(readings.length){
     addCaption(root,"Weitere Sensorwerte");
-    const items=node("div","hz-ambient-items tafa-details-grid");
+    const items=node("div","hz-ambient-items tafa-details-grid tafa-sensor-rail");
+    items.tabIndex=0;items.setAttribute("aria-label","Weitere Sensorwerte, horizontal scrollen");
     for(const [key,id] of readings){
       const state=card.h.states[id],def=DETAILS[key];
       const label=def?.[0]||String(key).replace(/_/g," ").slice(0,36);
