@@ -1,3 +1,10 @@
+## 0.4.88
+
+- Redesigned **Sprachbefehle & Intents** as a compact, searchable overview: existing intents appear immediately in a two-column list; creation is an opt-in expandable card rather than a large empty form.
+- A guided **three-step editor** separates spoken phrases, Home Assistant sensor/helper selection and reply templates. Optional period mappings, state rules and stale-data settings stay collapsed until requested.
+- Clearer active/paused indicators, utterance counts, responsive layout, and accessible instant local search. The existing admin CRUD protocol, data model, saved intents and speech runtime remain unchanged.
+- UI-only release: no HA Core restart required.
+
 ## 0.4.87
 
 - **HA helper-first intent editor**: custom voice requests can select existing read-only Home Assistant sensor and helper entities (binary sensors, input numbers/selects/booleans, counters and read-only numbers/selects). A navigation link opens Home Assistant's helper management.
