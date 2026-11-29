@@ -34,3 +34,11 @@ Die Diagnose ist für Entwicklung und kurze Fehleranalysen gedacht, nicht als
 dauerhafte Sprachaufzeichnung. Weitere Geräte-/Pipeline-Korrelationsmerkmale
 müssen explizit und in allen Komponenten gleichartig transportiert werden,
 bevor eine lückenlose Ende-zu-Ende-Anzeige möglich ist.
+
+## Versionen / Bündelung
+
+Die Versionsdatei `VERSION` wird mit dem Integrationsmanifest konsistent
+gehalten. Die separat veröffentlichte TAFA-App hat eine eigene Version in
+`tafa_app/config.yaml`. Vor dem Release muss die App den gesamten neuen
+Integrationscode in `tafa_app/bundle/tablet_assist_for_alexa` enthalten
+und alle lokalen Imports in `tafa_app/Dockerfile` kopieren.

@@ -46,6 +46,8 @@ class VoiceTrace:
         if self.closed:
             return
         self.closed = True
+        if status == "ok" and any(step["status"] == "error" for step in self.steps):
+            status = "error"
         elapsed = max(0, round((self.store.clock() - self.started) * 1000))
         self.store._save({
             "id": self.id, "created_at": self.created_at,
