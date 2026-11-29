@@ -69,6 +69,21 @@ Phrasen werden blockiert. Die aktuelle Sensorentität wird erst beim
 Aufruf gelesen, mit den normalen HA-Leseberechtigungen. Nicht verfügbare
 Sensoren werden klar gemeldet; es werden keine Werte erfunden.
 
+**Zeiträume und zwei Messwerte (seit 0.4.86):** Eine Sprachvariante wie
+`Wie viel Strom hat die Wärmepumpe {zeitraum} verbraucht?` erkennt
+`heute`, `diese Woche`, `diesen Monat` und `dieses Jahr` einschließlich
+gängiger Varianten. Unter **Zeiträume & kombinierte Sensoren** werden
+für jeden Zeitraum separat ein vorhandener HA-Hauptsensor und optional ein
+zweiter Sensor ausgewählt (z. B. kWh und EUR). Die Antwort darf
+`{wert}`, `{einheit}`, `{name}`, `{wert2}`, `{einheit2}`,
+`{name2}` und `{zeitraum}` enthalten.
+
+**Wichtig:** Zeiträume verwenden **vorhandene, bereits aggregierte
+HA-Sensoren**, keine ungeprüfte Hochrechnung aus dem aktuellen Wattwert.
+Nicht konfigurierte Zeiträume melden die fehlende Datenquelle, statt
+das LLM mit einer Schätzung zu beauftragen. Einträge mit ausschließlich
+einem aktuellen Sensor funktionieren unverändert weiter.
+
 Die Konfiguration befindet sich in Home Assistants eigenem
 `Store` (`tablet_assist_for_alexa.<config_entry>.sensor_intents`),
 nicht in `configuration.yaml`, nicht im Dashboard-JavaScript und nicht
