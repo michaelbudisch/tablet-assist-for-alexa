@@ -342,56 +342,163 @@ border-radius:8px;padding:8px;background:var(--surface);color:var(--ink)}
 @media(max-width:650px){.tafa-voice-row{grid-template-columns:1fr auto;row-gap:5px}.tafa-voice-pill{justify-self:end}.tafa-voice-row .btn{width:100%}}
 
 
-/* Custom read-only sensor intents are independent from the settings/source grid. */
-.intent-shell{display:grid;gap:16px;max-width:1100px}
-.intent-shell .intent-warning{border:1px solid var(--line);border-radius:12px;padding:13px;color:var(--ink);background:var(--surface)}
-.intent-shell .intent-hint{font-size:.8rem;line-height:1.55;color:var(--muted);margin:2px 0 6px}
-.intent-existing-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:4px}
-.intent-existing-head h3{margin:0}
-.intent-card{min-width:0;padding:19px;border-radius:14px}
-.intent-card>h3{margin:0 0 15px}
-.intent-card>summary{display:flex;flex-wrap:wrap;align-items:baseline;gap:9px;cursor:pointer;list-style:none}
-.intent-card>summary::-webkit-details-marker{display:none}
-.intent-card>summary:before{content:"▸";color:var(--muted)}
-.intent-card[open]>summary:before{content:"▾"}
-.intent-card>summary>small{display:block;width:100%;margin:4px 0 0 19px;color:var(--muted);overflow-wrap:anywhere}
-.intent-card>summary .intent-state{font-size:.79rem;color:var(--muted)}
-.intent-card .tafa-intent-form{display:grid;gap:12px;margin-top:18px}
-.intent-card .tafa-intent-form>label{display:grid;gap:5px;font-weight:600;min-width:0}
-.intent-card .tafa-intent-form>label span{font-size:.86rem}
-.intent-card input[type="text"],.intent-card textarea{width:100%;min-width:0;padding:10px 12px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--ink);font:inherit}
-.intent-card textarea{resize:vertical;min-height:95px;line-height:1.6}
-.intent-card input:focus-visible,.intent-card textarea:focus-visible,.intent-card summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.intent-checks{display:flex;flex-wrap:wrap;gap:12px 23px}
-.intent-checks label{display:flex;gap:8px;align-items:center;font-size:.87rem}
-.intent-checks input{width:17px;height:17px}
-.intent-actions{margin-top:12px;display:flex;flex-wrap:wrap;align-items:center;gap:9px}
+/* Voice intent manager: compact overview with guided, read-only helper bindings. */
+#intents .intent-shell{display:grid;grid-template-columns:minmax(0,1fr);width:100%;max-width:none;gap:16px}
+#intents .intent-shell>*,#intents .intent-entry-grid>*{min-width:0}
+.intent-intro{display:flex;align-items:center;justify-content:space-between;gap:24px;flex-wrap:wrap;
+  padding:20px 24px;border-radius:16px;border:1px solid var(--line);
+  background:linear-gradient(125deg,var(--surface),var(--surface-alt));box-shadow:var(--shadow)}
+.intent-intro-kicker{font-size:10px;font-weight:800;letter-spacing:.16em;color:var(--accent)}
+.intent-intro h3{font-size:20px;line-height:1.3;letter-spacing:-.02em;margin:4px 0 5px;color:var(--ink)}
+.intent-intro p{font-size:13px;line-height:1.6;max-width:690px;margin:0;color:var(--muted)}
+.intent-overview-stats{display:flex;gap:9px;flex-shrink:0}
+.intent-overview-stats span{display:flex;align-items:baseline;gap:5px;font-size:12px;
+  border:1px solid var(--line);border-radius:10px;padding:9px 12px;color:var(--muted);background:var(--surface)}
+.intent-overview-stats strong{font-size:20px;line-height:1.2;color:var(--ink);font-variant-numeric:tabular-nums}
+.intent-warning{margin:0;border:1px solid var(--line);border-radius:11px;padding:13px 16px;
+  background:var(--surface);color:var(--ink);font-size:13px}
+.intent-create{border:1px solid var(--line);border-radius:14px;overflow:hidden;
+  background:var(--surface);box-shadow:var(--shadow)}
+.intent-create:hover{border-color:color-mix(in srgb,var(--accent) 58%,var(--line))}
+.intent-create[open]{border-color:var(--accent)}
+.intent-create>summary{display:flex;gap:14px;align-items:center;padding:15px 19px;cursor:pointer;list-style:none}
+.intent-create>summary::-webkit-details-marker,.intent-entry>summary::-webkit-details-marker,
+.intent-advanced>summary::-webkit-details-marker{display:none}
+.intent-create-symbol{width:40px;height:40px;border-radius:11px;background:var(--accent-soft);
+  color:var(--accent-strong);display:grid;place-items:center;font-size:25px;font-weight:500;flex:none}
+.intent-create-description{display:grid;gap:2px;min-width:0;flex:1}
+.intent-create-description strong{font-size:15px;color:var(--ink)}
+.intent-create-description small{color:var(--muted);font-size:12px}
+.intent-create-body{padding:20px;border-top:1px solid var(--line);background:var(--surface-alt)}
+.intent-entry-chevron{display:block;width:9px;height:9px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);
+  transform:rotate(45deg);margin:0 5px 5px 0;flex:none;transition:transform .15s}
+.intent-create[open]>.intent-create-chevron,.intent-create[open]>summary .intent-entry-chevron,
+.intent-entry[open]>summary .intent-entry-chevron{transform:rotate(225deg);margin-bottom:-5px}
+.intent-toolbar{display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap;margin-top:6px}
+.intent-list-heading{display:flex;align-items:center;gap:12px}
+.intent-list-heading h3{font-size:16px;letter-spacing:-.01em;margin:0}
+.intent-list-count{color:var(--muted);background:var(--surface);border:1px solid var(--line);
+  padding:3px 10px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap}
+.intent-search-label{margin:0;flex:0 1 325px;min-width:220px;position:relative}
+.intent-search-label:before{content:"⌕";position:absolute;left:13px;top:50%;transform:translateY(-53%);
+  font-size:23px;color:var(--muted);pointer-events:none}
+.intent-search-label input{display:block;width:100%;min-height:40px;border:1px solid var(--line);
+  background:var(--surface);color:var(--ink);border-radius:10px;padding:9px 13px 9px 39px;font-size:13px}
+.intent-search-label input:focus{border-color:var(--accent);outline:2px solid var(--accent-soft)}
+.intent-entry-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:start}
+.intent-entry-grid .intent-entry{padding:0;margin:0;min-width:0;overflow:hidden;box-shadow:var(--shadow)}
+.intent-entry[hidden],.intent-no-results[hidden]{display:none!important}
+.intent-entry[open]{grid-column:1/-1;border-color:color-mix(in srgb,var(--accent) 38%,var(--line))}
+.intent-entry>summary{display:flex;gap:12px;align-items:center;list-style:none;cursor:pointer;
+  padding:15px 16px;min-width:0;transition:background-color .15s}
+.intent-entry>summary:hover{background:var(--surface-alt)}
+.intent-entry[open]>summary{border-bottom:1px solid var(--line);background:var(--surface-alt)}
+.intent-entry-glyph{width:33px;height:33px;display:grid;place-items:center;flex:none;
+  background:var(--accent-soft);color:var(--accent-strong);border-radius:10px;font-size:18px}
+.intent-entry-copy{display:grid;gap:4px;flex:1;min-width:0}
+.intent-entry-copy strong{color:var(--ink);font-size:13px;line-height:1.35;overflow-wrap:anywhere}
+.intent-entry-copy small{color:var(--muted);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.intent-entry-meta{display:grid;justify-items:end;gap:6px;flex:none}
+.intent-state{font-size:11px;font-weight:700;line-height:1.2}
+.intent-state.is-active{color:var(--good)}.intent-state.is-paused{color:var(--muted)}
+.intent-phrase-chip{font-size:10px;color:var(--muted);background:var(--surface-alt);padding:3px 7px;
+  border-radius:7px;border:1px solid var(--line);white-space:nowrap}
+.intent-edit-body{padding:20px;background:var(--surface)}
+.intent-no-results{padding:20px;border:1px dashed var(--line);background:var(--surface-alt);
+  text-align:center;border-radius:12px;color:var(--muted);font-size:13px}
+.intent-helper-note{font-size:12px;color:var(--muted);display:flex;gap:10px;flex-wrap:wrap;align-items:center;
+  margin:5px 0}
+.intent-helper-note a,.intent-inline-help a{font-weight:750;color:var(--accent-strong)}
+.sr-only{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;
+  clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.intent-create .tafa-intent-form,.intent-entry .tafa-intent-form{display:grid;gap:15px;margin:0}
+.intent-builder-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:stretch}
+.intent-step{border:1px solid var(--line);border-radius:12px;background:var(--surface);
+  padding:18px;min-width:0;display:flex;flex-direction:column;gap:12px}
+.intent-step-voice{grid-row:span 2}
+.intent-step-head{display:flex;gap:11px;align-items:center;margin-bottom:3px}
+.intent-step-number{display:grid;place-items:center;width:29px;height:29px;flex:none;border-radius:9px;
+  background:var(--accent-soft);color:var(--accent-strong);font-size:12px;font-weight:800}
+.intent-step-head h4{font-size:14px;line-height:1.25;margin:0;color:var(--ink)}
+.intent-step-head p{font-size:11px;line-height:1.4;color:var(--muted);margin:3px 0 0}
+.intent-step .intent-field,.intent-advanced .intent-field{display:grid;gap:6px;margin:0;
+  color:var(--ink);font-size:12px;font-weight:700;min-width:0}
+.intent-step .intent-field>span,.intent-advanced .intent-field>span{display:flex;gap:7px;align-items:center}
+.intent-step .intent-field small{font-weight:500;font-size:11px;color:var(--muted)}
+#intents .intent-card input[type=text],#intents .intent-card input[type=number],
+#intents .intent-create input[type=text],#intents .intent-create input[type=number],
+#intents .intent-card textarea,#intents .intent-create textarea{
+  margin:0;width:100%;min-width:0;min-height:41px;padding:10px 12px;border:1px solid var(--line);
+  background:var(--surface);color:var(--ink);border-radius:9px;font-size:13px;line-height:1.5;font:inherit}
+#intents .intent-card textarea,#intents .intent-create textarea{resize:vertical;min-height:65px}
+#intents textarea[name=phrases]{min-height:116px}
+#intents .intent-field input:focus,#intents .intent-field textarea:focus{border-color:var(--accent);
+  outline:2px solid var(--accent-soft);outline-offset:1px}
+.intent-help{margin:0;color:var(--muted);font-size:11px;line-height:1.6}
+.intent-inline-help{font-size:11px;line-height:1.5;color:var(--muted);margin-top:auto}
+.intent-template-help{display:flex;flex-wrap:wrap;gap:5px;margin-top:-3px}
+.intent-template-help code{font:500 10px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace;
+  border:1px solid var(--line);border-radius:6px;background:var(--surface-alt);padding:3px 5px;color:var(--muted)}
+.intent-advanced-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}
+.intent-advanced{min-width:0;border:1px solid var(--line);border-radius:11px;background:var(--surface);overflow:hidden}
+.intent-advanced[open]{grid-column:1/-1}
+.intent-advanced>summary{display:flex;align-items:center;gap:10px;padding:12px 15px;cursor:pointer;list-style:none}
+.intent-advanced>summary:hover{background:var(--surface-alt)}
+.intent-advanced[open]>summary{background:var(--surface-alt);border-bottom:1px solid var(--line)}
+.intent-advanced-title{font-size:12px;font-weight:700;color:var(--ink);margin-right:auto}
+.intent-config-chip{font-size:10px;font-weight:650;color:var(--accent-strong);
+  background:var(--accent-soft);padding:3px 7px;border-radius:999px;white-space:nowrap}
+.intent-advanced-arrow{width:8px;height:8px;flex:none;border-right:1.8px solid var(--muted);
+  border-bottom:1.8px solid var(--muted);transform:rotate(45deg);margin:0 3px 3px}
+.intent-advanced[open] .intent-advanced-arrow{transform:rotate(225deg);margin-bottom:-3px}
+.intent-advanced-content{padding:16px;display:grid;gap:12px}
+.intent-period-row{display:grid;grid-template-columns:130px repeat(2,minmax(0,1fr));gap:10px;
+  align-items:center;border-top:1px solid var(--line);padding:12px 0}
+.intent-period-row>strong{color:var(--ink);font-size:12px}
+.intent-period-row .intent-field,.intent-rule-row .intent-field{min-width:0}
+.intent-rule-row{display:grid;grid-template-columns:minmax(105px,.6fr) minmax(0,2fr);gap:10px;
+  align-items:end;padding-top:10px;border-top:1px solid var(--line)}
+.intent-availability-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;
+  padding-top:12px;border-top:1px solid var(--line)}
+.intent-availability-fields .intent-stale-message{grid-column:1/-1}
+.intent-form-footer{display:flex;gap:16px;justify-content:space-between;align-items:center;flex-wrap:wrap;
+  padding-top:14px;border-top:1px solid var(--line)}
+.intent-checks{display:flex;align-items:center;gap:20px;flex-wrap:wrap}
+#intents .intent-checks label{font-size:12px;font-weight:620;color:var(--ink);margin:0;
+  display:flex;align-items:center;gap:7px;cursor:pointer}
+.intent-checks input{width:16px;height:16px;accent-color:var(--accent)}
+#intents .intent-save{min-height:41px;min-width:165px;background:var(--accent);color:white}
+#intents .intent-save:hover{background:var(--accent-strong)}
+.intent-actions{margin:15px 0 0;padding-top:12px;border-top:1px solid var(--line);
+  display:flex;gap:9px;justify-content:flex-end;flex-wrap:wrap}
 .intent-actions form{margin:0}
-.intent-actions .btn-danger{background:transparent;color:var(--ink);border:1px solid var(--line)}
-.intent-new{border-color:color-mix(in srgb,var(--accent) 38%,var(--line))}
-@media(max-width:530px){.intent-card{padding:14px}.intent-checks{flex-direction:column;gap:9px}.intent-actions{justify-content:stretch}}
-
-
-/* Period-aware sensor mappings: readable even on narrow tablet viewports. */
-.intent-period-editor{border:1px solid var(--line);border-radius:12px;background:var(--surface);padding:0 13px 12px;min-width:0}
-.intent-period-editor>summary{font-size:.91rem;font-weight:750;cursor:pointer;padding:13px 0;list-style:revert}
-.intent-period-editor[open]>summary{border-bottom:1px solid var(--line);margin-bottom:10px}
-.intent-period-editor .intent-period-row{display:grid;grid-template-columns:minmax(125px,.7fr) repeat(2,minmax(0,1fr));gap:10px;align-items:center;border-top:1px solid var(--line);padding:12px 0;min-width:0}
-.intent-period-editor .intent-period-row:first-of-type{border-top:0}
-.intent-period-row>strong{font-size:.88rem;color:var(--ink)}
-.intent-period-row>label{display:grid;gap:5px;min-width:0}
-.intent-period-row>label>span{font-size:.79rem;color:var(--muted);font-weight:600}
-.intent-period-row input[type=text]{min-width:0;width:100%}
-@media(max-width:700px){.intent-period-editor .intent-period-row{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.intent-period-row>strong{grid-column:1/-1}}
-@media(max-width:430px){.intent-period-editor .intent-period-row{grid-template-columns:minmax(0,1fr)}.intent-period-row>strong{grid-column:auto}}
-
-
-/* HA helper binding blocks: preserve the user's computed HA value and read-only state rules. */
-.intent-logic-editor .intent-rule-row{display:grid;grid-template-columns:minmax(125px,.8fr) minmax(0,2fr);gap:10px;padding:9px 0;border-top:1px solid var(--line);align-items:end}
-.intent-logic-editor .intent-rule-row:first-of-type{border-top:0}
-.intent-logic-editor .intent-rule-row label,.intent-logic-editor>label{display:grid;gap:5px;min-width:0;margin:7px 0}
-.intent-logic-editor label span{font-weight:600;font-size:.81rem;color:var(--muted)}
-.intent-card input[type="number"]{min-height:38px;width:100%;min-width:0;padding:10px 12px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--ink);font:inherit}
-.intent-card .intent-helper-nav{font-size:.86rem;line-height:1.5}
-.intent-shell .intent-helper-nav a{text-decoration:underline;text-underline-offset:3px}
-@media(max-width:620px){.intent-logic-editor .intent-rule-row{grid-template-columns:minmax(0,1fr)}}
+#intents .intent-actions button.intent-subtle-button,#intents .intent-actions button.intent-danger-button{
+  min-height:35px;padding:7px 12px;background:var(--surface-alt);border:1px solid var(--line);
+  color:var(--muted);border-radius:8px;font-size:12px}
+#intents .intent-actions button.intent-danger-button{color:var(--bad)}
+#intents .intent-actions button:hover{border-color:var(--accent);color:var(--ink)}
+@media(max-width:900px){
+  .intent-builder-grid{grid-template-columns:1fr}
+  .intent-step-voice{grid-row:auto}
+  .intent-entry-grid{grid-template-columns:1fr}
+}
+@media(max-width:650px){
+  .intent-intro{padding:17px;gap:14px}
+  .intent-intro h3{font-size:17px}
+  .intent-overview-stats span{padding:7px 10px}
+  .intent-create>summary{padding:13px}
+  .intent-create-body,.intent-edit-body{padding:13px}
+  .intent-toolbar{align-items:stretch}
+  .intent-search-label{flex:1 1 100%;min-width:0}
+  .intent-entry>summary{gap:9px;padding:13px}
+  .intent-entry-meta{gap:4px}
+  .intent-step{padding:14px}
+  .intent-advanced-grid{grid-template-columns:1fr}
+  .intent-period-row{grid-template-columns:1fr}
+  .intent-rule-row{grid-template-columns:1fr}
+  .intent-availability-fields{grid-template-columns:1fr}
+  .intent-availability-fields .intent-stale-message{grid-column:auto}
+  .intent-form-footer{align-items:stretch}
+  #intents .intent-save{flex:1}
+}
+@media(prefers-reduced-motion:reduce){.intent-entry-chevron{transition:none}}
