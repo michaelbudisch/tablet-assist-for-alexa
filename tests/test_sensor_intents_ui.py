@@ -25,6 +25,31 @@ class SensorIntentFormTests(unittest.TestCase):
         self.assertTrue(payload["infobox"])
         self.assertTrue(payload["enabled"])
 
+    def test_period_pairs_and_dynamic_phrase_editor(self):
+        fields={
+            "csrf":["t"],"lang":["de"],"tab":["intents"],
+            "action":["intent_save"],"intent_id":[""],
+            "name":["Wärmepumpe"],"entity_id":[""],"secondary_entity_id":[""],
+            "phrases":["Wie viel Strom hat die Wärmepumpe {zeitraum} verbraucht?"],
+            "response":["{zeitraum}: {wert} {einheit} und {wert2} {einheit2}"],
+            "enabled":["1"],"infobox":["1"],
+            "period_monat_entity_id":["sensor.heat_month"],
+            "period_monat_secondary_entity_id":["sensor.heat_cost_month"],
+            "period_heute_entity_id":["sensor.heat_day"],
+            "period_heute_secondary_entity_id":["sensor.heat_cost_day"],
+        }
+        operation,_,row=ui.parse_form(fields)
+        self.assertEqual(operation,"upsert")
+        self.assertEqual(row["entity_id"],"")
+        self.assertEqual(row["periods"]["monat"]["secondary_entity_id"],
+                         "sensor.heat_cost_month")
+        with patch.object(ui,"command",return_value={"items":[]}):
+            page=ui.render_panel("token","de","csrf",
+                  [{"id":"sensor.heat_month","name":"Wärmepumpe","unit":"kWh","online":True}])
+        self.assertIn('name="period_monat_entity_id"',page)
+        self.assertIn('name="period_monat_secondary_entity_id"',page)
+        self.assertIn("{zeitraum}",page)
+
     def test_reject_extra_or_duplicate_form_fields(self):
         with self.assertRaises(ValueError):
             ui.parse_form({"csrf":["x"],"action":["intent_delete"],
