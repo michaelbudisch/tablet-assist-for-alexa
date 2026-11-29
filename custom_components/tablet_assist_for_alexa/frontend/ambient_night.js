@@ -948,20 +948,60 @@ import {subscribeOwnAmbientProfile} from './ambient_profiles_client.js?v=0.5.3';
       else if(typeof card.quickAction==="function")card.quickAction("ambient");
     });
     let frames=0;
+    // Stop requesting frames while this document is hidden. On Android
+    // WebView, an idle rAF loop can compete with native audio processing.
+    // Reset frame timestamps on resume to avoid one giant animation step.
+    const performanceSample={start:0,frames:0,drawMs:0,slow:0};
     const loop=(time)=>{
-      if(active.get(card)!==s||!card.isConnected||!card._hzNight||!host.isConnected)return;
+      s.raf=null;
+      if(active.get(card)!==s||!card.isConnected||!card._hzNight||!host.isConnected||document.hidden)return;
       s.raf=requestAnimationFrame(loop);
-      if(document.hidden)return;
-      // During the calendar materialization, give the tablet CPU/GPU
-      // some headroom for the extra compositor and comet overlay.
+      // During calendar construction cap redraws to leave room for audio.
       const android=/Android/i.test(navigator.userAgent);
       const building=android&&host.dataset.overviewBuilding==="1";
-      if(time-s.lastFrame<(building?40:android?31:15))return;
+      const target=building?40:android?31:15;
+      if(time-s.lastFrame<target)return;
       s.lastFrame=time;
       if(++frames%(android?4:13)===1)update(card);
+      const began=performance.now();
       draw(card,s,time);
+      const renderTime=performance.now()-began;
+      if(!performanceSample.start)performanceSample.start=time;
+      performanceSample.frames++;
+      performanceSample.drawMs+=renderTime;
+      if(renderTime>target)performanceSample.slow++;
+      if(performanceSample.frames>=60){
+        const elapsed=Math.max(1,time-performanceSample.start);
+        // Sampled metrics only: inspect in Developer Tools without
+        // collecting names, audio, question text or household sensor values.
+        host.dataset.ambientFps=String(Math.round(performanceSample.frames*1000/elapsed));
+        host.dataset.ambientDrawMs=(performanceSample.drawMs/performanceSample.frames).toFixed(1);
+        host.dataset.ambientSlowFrames=String(performanceSample.slow);
+        performanceSample.start=time;
+        performanceSample.frames=0;
+        performanceSample.drawMs=0;
+        performanceSample.slow=0;
+      }
     };
-    s.raf=requestAnimationFrame(loop);
+    s.onVisibilityChange=()=>{
+      if(document.hidden){
+        if(s.raf!==null)cancelAnimationFrame(s.raf);
+        s.raf=null;
+        return;
+      }
+      if(active.get(card)!==s||!host.isConnected||!card._hzNight||s.raf!==null)return;
+      s.lastFrame=0;
+      s.lastOrbitFrame=null;
+      s.lastFlowFrame=null;
+      s.lastVisualFrame=null;
+      performanceSample.start=0;
+      performanceSample.frames=0;
+      performanceSample.drawMs=0;
+      performanceSample.slow=0;
+      s.raf=requestAnimationFrame(loop);
+    };
+    document.addEventListener("visibilitychange",s.onVisibilityChange);
+    s.onVisibilityChange();
     update(card);
     // Initial subscription is optional; applyProfile will rebind it once
     // pairing/profile resolution finishes, even after a fresh install.
@@ -970,7 +1010,10 @@ import {subscribeOwnAmbientProfile} from './ambient_profiles_client.js?v=0.5.3';
   function dispose(card){
     const s=active.get(card);if(!s)return;
     s.overview?.dispose?.();
-    active.delete(card);s.visualToken=(s.visualToken||0)+1;cancelAnimationFrame(s.raf);
+    active.delete(card);s.visualToken=(s.visualToken||0)+1;
+    document.removeEventListener("visibilitychange",s.onVisibilityChange);
+    if(s.raf!==null)cancelAnimationFrame(s.raf);
+    s.raf=null;
     clearTimeout(s.infoTimer);
     clearTimeout(s.controlsTimer);
     clearTimeout(s.dragPointer?.timer);
