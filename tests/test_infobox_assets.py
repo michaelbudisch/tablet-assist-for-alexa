@@ -66,6 +66,27 @@ class InfoboxAssets(unittest.TestCase):
         self.assertIn("flex-wrap:nowrap;overflow-x:auto", source)
         self.assertIn("primary-value", source)
 
+    def test_waste_bins_use_live_calendar_dates_and_one_row_per_mode(self):
+        # The two presentations share only the date parser and the bin artwork.
+        shared = (BOX/"waste-shared.js").read_text()
+        for name in ("restmuell", "bioabfall", "papier", "wertstoff"):
+            self.assertIn('key:"'+name+'"', shared)
+        self.assertIn("binIllustration", shared)
+        self.assertIn("Object.keys(state.attributes", shared)
+        self.assertIn("nextWaste(items)", shared)
+        # No private collection schedule IDs belong in distributed UI sources.
+        self.assertNotIn("sensor.waste_collection_schedule_", shared)
+        for mode in ("ambient", "dashboard"):
+            with self.subTest(mode=mode):
+                source = (BOX/mode/"waste.js").read_text()
+                self.assertIn("../waste-shared.js", source)
+                self.assertIn("binIllustration()", source)
+                self.assertIn("nextWaste(items)", source)
+                self.assertIn("c.tile.dataset.next", source)
+                self.assertIn("flex-wrap:nowrap", source)
+                self.assertIn("overflow-x:auto", source)
+                self.assertIn("60000", source)
+
     @unittest.skipUnless(shutil.which("node"), "Node.js not installed")
     def test_js_module_syntax(self):
         for mode in ("ambient", "dashboard"):
@@ -76,6 +97,10 @@ class InfoboxAssets(unittest.TestCase):
                         ["node", "--input-type=module", "--check"],
                         input=source, text=True, capture_output=True)
                     self.assertEqual(run.returncode, 0, run.stderr)
+        shared = (BOX/"waste-shared.js").read_text()
+        run = subprocess.run(["node", "--input-type=module", "--check"],
+                             input=shared, text=True, capture_output=True)
+        self.assertEqual(run.returncode, 0, run.stderr)
 
 
 if __name__=="__main__":
