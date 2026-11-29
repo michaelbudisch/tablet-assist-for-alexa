@@ -16,7 +16,7 @@ from homeassistant.components.tts import TextToSpeechEntity, TTSAudioResponse
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.event import async_track_time_interval
 
-from .const import MAX_WAV, settings
+from .const import MAX_WAV, settings, DOMAIN
 from .audio_dsp import PCMFilter, PROFILES, filter_wav
 
 _LOGGER = logging.getLogger(__name__)
@@ -290,21 +290,37 @@ class TafaStreamingTTS(TafaNativeTTS):
         # Built-in Assist produces completed text. Audio itself is streamed;
         # incremental LLM text synthesis is deliberately not enabled yet.
         async def data_gen():
-            parts = []
-            length = 0
-            async for part in request.message_gen:
-                length += len(part)
-                if length > 500:
-                    # Drain no additional text beyond the existing size limit.
-                    _LOGGER.warning("Tablet streaming: response too long")
+            started = monotonic()
+            produced = False
+            try:
+                parts = []
+                length = 0
+                async for part in request.message_gen:
+                    length += len(part)
+                    if length > 500:
+                        _LOGGER.warning("Tablet streaming: response too long")
+                        return
+                    parts.append(part)
+                text = "".join(parts).strip()
+                if not text:
                     return
-                parts.append(part)
-            text = "".join(parts).strip()
-            if not text:
-                return
-            async with self._lock:
-                async for chunk in self._stream_chunks(text, self._requested_variant(request.options), self._requested_sound(request.options)):
-                    yield chunk
+                async with self._lock:
+                    async for chunk in self._stream_chunks(
+                        text, self._requested_variant(request.options),
+                        self._requested_sound(request.options)
+                    ):
+                        produced = True
+                        yield chunk
+            finally:
+                diagnostics = self.hass.data.get(DOMAIN, {}).get("voice_diagnostics")
+                if diagnostics is not None:
+                    info = getattr(self, "_attr_extra_state_attributes", {}) or {}
+                    diagnostics.record(
+                        "tts_stream", backend=str(info.get("letztes_backend", "unknown")),
+                        status="ok" if produced else "error",
+                        duration_ms=round((monotonic() - started) * 1000),
+                        fallback=str(info.get("letztes_backend", "")).lower().startswith("piper"),
+                    )
         return TTSAudioResponse("wav", data_gen())
 
     async def async_get_tts_audio(self, message, language, options):

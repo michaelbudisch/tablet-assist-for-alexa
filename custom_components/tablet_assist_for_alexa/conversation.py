@@ -11,6 +11,7 @@ _LOGGER = logging.getLogger(__name__)
 from .const import DOMAIN, settings
 from .local_intents import classify, SEARCH_PATTERN, FOLLOW_PATTERN
 from .followup_decision import wants_followup
+from .voice_diagnostics import active_trace, enter_trace, exit_trace, timed
 SEARCH_CONTINUATION = re.compile(r"^(?:zurück|zurueck|zeige|zeig|lies|lese|erzähl|erzaehl|erkläre|erklaere|fass|fasse)\b", re.I)
 START = {"gespräch starten", "gespraech starten", "gesprächsmodus starten", "lass uns reden", "gespräch beginnen"}
 STOP = {"gespräch beenden", "gespraech beenden", "gesprächsmodus beenden", "stop", "stopp", "auf wiedersehen", "danke das war alles", "danke das reicht"}
@@ -147,6 +148,8 @@ class TafaConversation(conversation.ConversationEntity):
             custom = custom_manager.match(text) if custom_manager else None
             if custom:
                 if not custom["infobox"]:
+                    if active_trace():
+                        active_trace().mark("infobox_event", 0, "disabled")
                     return  # spoken reply only, no visual event
                 resolved = custom_manager.source_info(custom, text)
                 event["topic"] = "sensor_custom"
@@ -169,12 +172,16 @@ class TafaConversation(conversation.ConversationEntity):
                         event["selected_index"] = search.get("selected", -1)
                         if more_search and search.get("article"):
                             event["article"] = search["article"]
+            if active_trace():
+                active_trace().mark("infobox_event", 0, "published")
             self.hass.bus.async_fire("tafa_assist_response", event,
                                      context=user_input.context)
         except Exception:
             _LOGGER.debug("TAFA dashboard response event could not be emitted", exc_info=True)
 
     def _reply(self, user_input, chat_log, message, keep=False):
+        if active_trace():
+            active_trace().mark("response")
         response = intent.IntentResponse(language=user_input.language)
         response.async_set_speech(message)
         self._announce_response(user_input, message, chat_log)
@@ -304,6 +311,25 @@ class TafaConversation(conversation.ConversationEntity):
         return self._ann_wait(key, pending, now, user_input, chat_log, "Was soll ich durchsagen?" if not target else "Was soll ich für " + ann_label(rooms) + " durchsagen?")
 
     async def _async_handle_message(self, user_input, chat_log):
+        diagnostics = self.hass.data.get(DOMAIN, {}).get("voice_diagnostics")
+        if diagnostics is None:
+            return await self._route_message(user_input, chat_log)
+        # One record per HA conversation invocation, never infer the device for
+        # an unrelated Wyoming STT or streaming TTS invocation.
+        trace = diagnostics.begin("conversation", device_id=user_input.device_id or "",
+                                  route=classify(user_input.text) or "unclassified")
+        token = enter_trace(trace)
+        try:
+            result = await timed("routing", self._route_message(user_input, chat_log))
+            trace.finish("ok")
+            return result
+        except Exception:
+            trace.finish("error")
+            raise
+        finally:
+            exit_trace(token)
+
+    async def _route_message(self, user_input, chat_log):
         now = monotonic()
         self._closed = {k: v for k, v in self._closed.items() if v > now}
         for expired in [k for k, v in self._sessions.items() if v[0] <= now]:
@@ -312,13 +338,13 @@ class TafaConversation(conversation.ConversationEntity):
         key = self._key(user_input, chat_log)
         mode = self._mode()
         phrase = ann_normal(user_input.text)
-        announcement = await self._ann_dialog(key, now, phrase, user_input, chat_log)
+        announcement = await timed("announcement", self._ann_dialog(key, now, phrase, user_input, chat_log))
         if announcement is not None:
             self._local_data.followups.clear(key)
             self._local_data.reminders.pending.pop(key, None)
             return announcement
         try:
-            reminder = await self._local_data.reminders.handle(key, user_input.text, phrase)
+            reminder = await timed("reminder", self._local_data.reminders.handle(key, user_input.text, phrase))
             if reminder is not None:
                 self._local_data.followups.clear(key)
                 self._sessions.pop(key, None)
@@ -364,7 +390,7 @@ class TafaConversation(conversation.ConversationEntity):
                 and self._local_data.sensor_intents.match(user_input.text)
             )
             if handler is not None and not prefer_tafa_oil and not prefer_tafa_search and not prefer_custom:
-                local = await handler(self.hass, user_input, chat_log)
+                local = await timed("ha_sentences", handler(self.hass, user_input, chat_log))
                 if isinstance(local, str):
                     self._local_data.followups.clear(key)
                     keep = self._continue(key, active, mode, mode == "Automatisch")
@@ -376,7 +402,7 @@ class TafaConversation(conversation.ConversationEntity):
 
         try:
             async with asyncio.timeout(15):
-                result = await self._local_data.handle(key, user_input.text, user_input.context)
+                result = await timed("local_data", self._local_data.handle(key, user_input.text, user_input.context))
             if result is not None:
                 message, keep = result
                 eligible = wants_followup(mode, message)
@@ -410,12 +436,12 @@ class TafaConversation(conversation.ConversationEntity):
             )
         try:
             async with asyncio.timeout(15):
-                result = await conversation.async_converse(
+                result = await timed("llm", conversation.async_converse(
                     hass=self.hass, text=user_input.text,
                     conversation_id=chat_log.conversation_id, context=user_input.context,
                     language=user_input.language, agent_id=agent,
                     device_id=user_input.device_id, satellite_id=user_input.satellite_id,
-                )
+                ))
             if result.response.as_dict().get("response_type") == "error":
                 raise ValueError("LLM error")
         except Exception:

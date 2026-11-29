@@ -19,7 +19,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 _LOGGER = logging.getLogger(__name__)
-from .const import settings
+from .const import settings, DOMAIN
 MAX_AUDIO_BYTES = 2 * 1024 * 1024
 FAILOVER_SECONDS = 5
 
@@ -154,6 +154,11 @@ class JarvisSpeechRouter(stt.SpeechToTextEntity):
             **self._counts,
         }
         self.async_write_ha_state()
+        diagnostics = self.hass.data.get(DOMAIN, {}).get("voice_diagnostics")
+        if diagnostics is not None:
+            diagnostics.record("stt", backend=name, status="ok" if self._ok(result) else "error",
+                               duration_ms=round((monotonic() - start) * 1000),
+                               fallback=fallback)
         if self._ok(result):
             return result
         return stt.SpeechResult(None, stt.SpeechResultState.ERROR)

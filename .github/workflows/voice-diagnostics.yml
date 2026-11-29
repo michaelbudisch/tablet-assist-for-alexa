@@ -1,0 +1,33 @@
+name: TAFA voice diagnostics and bundle safety
+on:
+  push:
+    paths:
+      - 'custom_components/tablet_assist_for_alexa/**'
+      - 'tafa_app/bundle/tablet_assist_for_alexa/**'
+      - 'tests/test_voice_diagnostics.py'
+      - '.github/workflows/voice-diagnostics.yml'
+  pull_request:
+    paths:
+      - 'custom_components/tablet_assist_for_alexa/**'
+      - 'tafa_app/bundle/tablet_assist_for_alexa/**'
+      - 'tests/test_voice_diagnostics.py'
+      - '.github/workflows/voice-diagnostics.yml'
+permissions:
+  contents: read
+jobs:
+  diagnostics:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify source and bundled integration are byte-identical
+        run: |
+          diff -qr custom_components/tablet_assist_for_alexa tafa_app/bundle/tablet_assist_for_alexa
+      - name: Syntax-check all integration Python sources
+        run: python -m compileall -q custom_components/tablet_assist_for_alexa
+      - name: Verify bounded privacy-preserving traces
+        run: python -m unittest discover -s tests -p test_voice_diagnostics.py -v
+      - name: Exercise existing Assist conversation regressions
+        run: python -m unittest discover -s tafa_app/tests -p test_conversation_agent.py -v

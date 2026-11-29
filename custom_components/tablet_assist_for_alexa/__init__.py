@@ -36,6 +36,8 @@ from .learning import Learning
 from .learning_ws import learning_command
 from .sensor_intents import SensorIntents
 from .sensor_intents_ws import sensor_intents_command
+from .voice_diagnostics import VoiceDiagnostics
+from .voice_diagnostics_ws import voice_diagnostics_command
 from .web_search import search_command
 from .web_article import article_read_command
 from homeassistant.components import websocket_api
@@ -54,6 +56,7 @@ ANNOUNCE_SCHEMA = vol.Schema({
 async def async_setup(hass: HomeAssistant, config):
     websocket_api.async_register_command(hass, learning_command)
     websocket_api.async_register_command(hass, sensor_intents_command)
+    websocket_api.async_register_command(hass, voice_diagnostics_command)
     websocket_api.async_register_command(hass, search_command)
     websocket_api.async_register_command(hass, article_read_command)
     websocket_api.async_register_command(hass, async_sync_from_app)
@@ -166,6 +169,7 @@ async def async_setup_entry(hass, entry):
     sensor_intents = SensorIntents(hass, entry)
     await sensor_intents.load()
     data = hass.data.setdefault(DOMAIN, {})
+    data.setdefault("voice_diagnostics", VoiceDiagnostics())
     data[entry.entry_id] = LocalData(hass, cfg, reminders, learning, sensor_intents)
     # TAFA betreibt Audio und Wakeword ausschließlich im eigenen Namensraum.
     from .relay.relay_room_adapter import setup_room_audio
