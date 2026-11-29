@@ -36,7 +36,7 @@ const STYLE=`
 /* Restrict styling to the general Ambient infobox. Feature templates stay untouched. */
 .hz-ambient-info-content .tafa-details-caption{
   display:flex;align-items:center;gap:9px;margin:15px 0 8px;
-  font:700 10px/1.4 inherit;letter-spacing:.14em;text-transform:uppercase;color:#8bbad6;
+  font-weight:700;font-size:10px;line-height:1.4;letter-spacing:.14em;text-transform:uppercase;color:#8bbad6;
 }
 .hz-ambient-info-content .tafa-details-caption::after{
   content:"";height:1px;min-width:16px;flex:1;
