@@ -61,7 +61,7 @@ export class TafaResponseOverlay extends HTMLElement {
         &&Array.isArray(data.results)&&!data.article){
       void this.selectResult(data.selected_index);
     }
-    if(this.settings.contextNav&&metric&&typeof this._options.onNavigate==="function"){
+    if(this.settings.contextNav&&metric&&topic!=="sensor_custom"&&typeof this._options.onNavigate==="function"){
       try{this._options.onNavigate(topic);}catch{}
     }
     if(this.settings.knowledgeMedia&&topic==="knowledge")void this.wiki(data.question);
@@ -160,7 +160,7 @@ export class TafaResponseOverlay extends HTMLElement {
         hero.append(el("div","ABGEFRAGTER MESSWERT","primary-kicker"));
         const label=el("div",null,"primary-label"),icon=el("ha-icon");
         icon.setAttribute("icon",DETAIL_ICONS[primaryKey]||"mdi:gauge");
-        label.append(icon,el("span",LABELS[primaryKey]||primaryKey));
+        label.append(icon,el("span",data.primary_label||LABELS[primaryKey]||primaryKey));
         const value=el("strong","Keine Daten","primary-value");value.dataset.source=primaryKey;
         hero.append(label,value);dialog.append(hero);
       }
@@ -232,7 +232,7 @@ export class TafaResponseOverlay extends HTMLElement {
     }
     if(data.wiki&&this.settings.knowledge){const card=el("section",null,"wiki");if(data.wiki.image){const img=el("img");img.src=data.wiki.image;img.alt=data.wiki.title;card.append(img);}const p=el("div");p.append(el("strong",data.wiki.title),el("p",data.wiki.extract,"muted"));if(data.wiki.url){const a=el("a","Wikipedia-Artikel");a.href=data.wiki.url;a.target="_blank";a.rel="noopener noreferrer";p.append(a);}card.append(p);dialog.append(card);}
     const actions=el("div",null,"actions");
-    if(this.metrics(data.topic).length&&typeof this._options.onNavigate==="function"){const b=el("button","Passende Hausansicht öffnen");b.onclick=()=>{this._options.onNavigate(data.topic);this.close();};actions.append(b);}
+    if(data.topic!=="sensor_custom"&&this.metrics(data.topic).length&&typeof this._options.onNavigate==="function"){const b=el("button","Passende Hausansicht öffnen");b.onclick=()=>{this._options.onNavigate(data.topic);this.close();};actions.append(b);}
     if(data.topic==="search"&&this.settings.search){const form=el("form",null,"search");const input=el("input");input.type="search";input.placeholder="Im Internet suchen";input.maxLength=160;const btn=el("button","Suchen");form.append(input,btn);form.onsubmit=e=>{e.preventDefault();void this.search(input.value)};dialog.append(form);}
     const more=el("button","Länger anzeigen");more.onclick=()=>{clearTimeout(this._timer);this._timer=setTimeout(()=>this.close(),60000);};actions.append(more);
     dialog.append(actions,el("p","Datenquelle: Home Assistant. Inhalte aus externen Quellen können Fehler enthalten.","muted"));root.append(dialog);this.updateValues();
