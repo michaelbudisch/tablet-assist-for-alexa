@@ -89,7 +89,7 @@ export class TafaResponseOverlay extends HTMLElement {
   }
   presentationCategory(topic){return TITLES[topic]||LABELS[topic]||"TAFA Antwort";}
   metrics(topic){
-    const group=HEAT.includes(topic)?HEAT:ENERGY.includes(topic)?ENERGY:HEATPUMP.includes(topic)?HEATPUMP:[topic];
+    const group=topic==="sensor_custom"?["sensor_custom","sensor_secondary"]:HEAT.includes(topic)?HEAT:ENERGY.includes(topic)?ENERGY:HEATPUMP.includes(topic)?HEATPUMP:[topic];
     const sources=this._last?.sources||{};
     return group.filter(k=>sources[k]||this.sourceFromBindings(k)).slice(0,6);
   }
@@ -174,7 +174,7 @@ export class TafaResponseOverlay extends HTMLElement {
           const item=el("div",null,"metric");item.dataset.tone=DETAIL_TONES[key]||"default";
           const icon=el("span",null,"metric-icon"),glyph=el("ha-icon");
           glyph.setAttribute("icon",DETAIL_ICONS[key]||"mdi:gauge");icon.append(glyph);
-          const copy=el("span",null,"metric-copy");copy.append(el("small",LABELS[key]||key));
+          const copy=el("span",null,"metric-copy");copy.append(el("small",key==="sensor_secondary"?data.secondary_label||"Zusatzwert":LABELS[key]||key));
           const strong=el("strong","Keine Daten");strong.dataset.source=key;copy.append(strong);
           item.append(icon,copy);grid.append(item);
         }
