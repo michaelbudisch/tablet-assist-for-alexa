@@ -16,6 +16,8 @@ from .const import DOMAIN
 
 COMMAND = DOMAIN + "/automatic_notice_targets"
 EVENTS = frozenset(("abfall", "waschen", "spuelen", "solar", "wallbox", "regen"))
+EVENT_KEY = re.compile(r"^[a-z][a-z0-9_]{0,47}$")
+TIME = re.compile(r"^(?:[01][0-9]|2[0-3]):[0-5][0-9]$")
 ENTITY = re.compile(r"^notify[.][a-z0-9_]+$")
 
 
@@ -98,7 +100,7 @@ def saved_selections(entry):
     if not isinstance(data, dict):
         return {}
     return {event: ids for event, ids in data.items()
-            if event in EVENTS and isinstance(ids, list)}
+            if EVENT_KEY.fullmatch(event) and isinstance(ids, list)}
 
 
 def legacy_selections(hass, entry, speakers, event):
@@ -122,8 +124,9 @@ def legacy_selections(hass, entry, speakers, event):
 @websocket_api.websocket_command({
     vol.Required("type"): COMMAND,
     vol.Required("action"): vol.In(("list", "save")),
-    vol.Optional("event"): vol.In(EVENTS),
+    vol.Optional("event"): vol.Match(EVENT_KEY),
     vol.Optional("targets"): [str],
+    vol.Optional("settings"): dict,
 })
 @websocket_api.async_response
 async def automatic_notice_targets_command(hass, connection, msg):
@@ -132,25 +135,33 @@ async def automatic_notice_targets_command(hass, connection, msg):
         connection.send_error(msg["id"], "not_ready", "TAFA integration unavailable")
         return
     entry = matches[0]
+    from .notice_discovery import discover_notice_automations
     speakers = discover_targets(hass)
     stored = saved_selections(entry)
+    discovered = await discover_notice_automations(hass)
+    valid_events = {item["event"] for item in discovered}
+    options = entry.options.get("automatic_notice_settings", {})
+    options = options if isinstance(options, dict) else {}
     if msg["action"] == "list":
         selected = {
             event: (list(stored[event]) if event in stored
                     else legacy_selections(hass, entry, speakers, event))
-            for event in sorted(EVENTS)
+            for event in sorted(valid_events)
         }
         connection.send_result(msg["id"], {
             "targets": speakers,
             "selected": selected,
             "configured": sorted(stored),
-            "events": sorted(EVENTS),
+            "notices": discovered,
+            "events": sorted(valid_events),
+            "settings": {event: options.get(event, {}) for event in valid_events},
+            "legacy_events": sorted(EVENTS),
         })
         return
     event = msg.get("event")
     ids = msg.get("targets")
-    if not event or not isinstance(ids, list) or len(ids) > 32:
-        connection.send_error(msg["id"], "invalid_request", "Invalid event or targets")
+    if not event or event not in valid_events or not isinstance(ids, list) or len(ids) > 32:
+        connection.send_error(msg["id"], "invalid_request", "No linked TAFA notice automation for this event")
         return
     valid = {device["entity_id"] for device in speakers}
     if len(set(ids)) != len(ids) or any(
@@ -160,8 +171,27 @@ async def automatic_notice_targets_command(hass, connection, msg):
         return
     # Persist under the integration options (not the 255-character
     # input_text helper). Preserve all TAFA App-managed settings.
+    new_settings = msg.get("settings")
+    if new_settings is not None:
+        if (not isinstance(new_settings.get("enabled"), bool)
+                or not isinstance(new_settings.get("start"), str)
+                or not isinstance(new_settings.get("end"), str)
+                or not TIME.fullmatch(new_settings["start"])
+                or not TIME.fullmatch(new_settings["end"])
+                or new_settings.get("priority") not in ("Normal", "Hoch")):
+            connection.send_error(msg["id"], "invalid_settings", "Invalid notice preferences")
+            return
+        if new_settings["enabled"] and not ids:
+            connection.send_error(msg["id"], "no_recipients", "Enabled notices require a recipient")
+            return
     next_values = dict(stored)
     next_values[event] = list(ids)
+    all_settings = dict(options)
+    if new_settings is not None:
+        all_settings[event] = {key: new_settings[key] for key in
+                               ("enabled", "start", "end", "priority")}
     hass.config_entries.async_update_entry(
-        entry, options={**entry.options, "automatic_notice_targets": next_values})
+        entry, options={**entry.options,
+                        "automatic_notice_targets": next_values,
+                        "automatic_notice_settings": all_settings})
     connection.send_result(msg["id"], {"event": event, "targets": ids, "saved": True})
