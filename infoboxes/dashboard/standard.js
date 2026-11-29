@@ -139,7 +139,7 @@ export function mountDashboardStandard(root,card,data){
     const hero=node("section","tafa-primary-reading");
     const heading=node("div","tafa-primary-label");
     const glyph=node("ha-icon");glyph.setAttribute("icon",def?.[1]||"mdi:gauge");
-    heading.append(glyph,node("span",null,def?.[0]||String(key).replace(/_/g," ")));
+    heading.append(glyph,node("span",null,data.primary_label||def?.[0]||String(key).replace(/_/g," ")));
     const line=node("div","tafa-primary-value-line");
     const formatted=valueFor(state,locale),unit=available(state)?String(state.attributes?.unit_of_measurement||"").trim():"";
     if(unit&&formatted.endsWith(" "+unit)){
