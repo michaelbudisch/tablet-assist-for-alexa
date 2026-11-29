@@ -233,10 +233,10 @@ def choose_pair(row, period):
 
 def render_response(row, states, period=None):
     if not states or not valid_state(states[0]):
-        return row["name"] + ": Der Sensor ist momentan nicht verfügbar."
+        return row.get("unavailable_response") or (row["name"] + ": Der Sensor ist momentan nicht verfügbar.")
     secondary = states[1] if len(states) > 1 else None
     if len(states) > 1 and not valid_state(secondary):
-        return row["name"] + ": Der zweite Sensor ist momentan nicht verfügbar."
+        return row.get("unavailable_response") or (row["name"] + ": Der zweite Sensor ist momentan nicht verfügbar.")
     response = next((rule["response"] for rule in row.get("state_rules", [])
                      if rule["state"].casefold() == str(states[0].state).casefold()), row["response"])
     fields = {
