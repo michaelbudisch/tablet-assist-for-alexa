@@ -148,9 +148,12 @@ class TafaConversation(conversation.ConversationEntity):
             if custom:
                 if not custom["infobox"]:
                     return  # spoken reply only, no visual event
+                resolved = custom_manager.source_info(custom, text)
                 event["topic"] = "sensor_custom"
-                event["sources"]["sensor_custom"] = custom["entity_id"]
+                event["sources"].update(resolved["sources"])
                 event["primary_label"] = custom["name"]
+                event["secondary_label"] = "Zusatzwert"
+                event["period"] = resolved["period"] or ""
             search_request = bool(SEARCH_PATTERN.match(text.strip()))
             follow_request = bool(FOLLOW_PATTERN.match(text.strip()))
             more_search = bool(SEARCH_CONTINUATION.match(text.strip()))
