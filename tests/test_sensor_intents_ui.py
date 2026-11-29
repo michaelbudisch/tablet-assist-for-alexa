@@ -80,6 +80,42 @@ class SensorIntentFormTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             ui.parse_form({**fields,"stale_after_minutes":["nan"]})
 
+    def test_compact_intent_overview_keeps_existing_items_and_safe_editor(self):
+        records = {"items": [
+            {"id": "1" * 32, "name": "Temperatur <Keller>",
+             "entity_id": "sensor.test_thermometer",
+             "phrases": ["Wie warm ist der Keller?"],
+             "response": "Temperatur: {wert} {einheit}.",
+             "enabled": True, "infobox": True,
+             "periods": {}, "state_rules": []},
+            {"id": "2" * 32, "name": "Wärmepumpe",
+             "entity_id": "sensor.pump_status",
+             "phrases": ["Läuft die Wärmepumpe?"],
+             "response": "{status}.",
+             "enabled": False, "infobox": False,
+             "periods": {}, "state_rules": [
+                {"state": "Standby", "response": "Bereit."}]}
+        ]}
+        with patch.object(ui, "command", return_value=records):
+            page = ui.render_panel("token", "de", "csrf",
+                                   [{"id": "sensor.pump_status", "name": "WP", "unit": ""}])
+        self.assertLess(page.index('id="intent-create"'),
+                        page.index('id="intent-entry-grid"'))
+        self.assertIn('id="intent-search"', page)
+        self.assertIn('class="intent-entry-grid"', page)
+        self.assertIn("Temperatur &lt;Keller&gt;", page)
+        self.assertNotIn("<Keller>", page)
+        self.assertIn('class="intent-step intent-step-voice"', page)
+        self.assertIn('class="intent-step intent-step-sources"', page)
+        self.assertIn('class="intent-step intent-step-answer"', page)
+        self.assertIn('class="intent-advanced intent-logic-editor"', page)
+        self.assertNotIn('class="intent-create" id="intent-create" open', page)
+        self.assertIn("Wärmepumpe", page)
+        self.assertIn("Standby", page)
+        self.assertIn("intent_toggle", page)
+        self.assertIn("intent_delete", page)
+        self.assertEqual(page.count('name="intent_id"'), 5)
+
     def test_reject_extra_or_duplicate_form_fields(self):
         with self.assertRaises(ValueError):
             ui.parse_form({"csrf":["x"],"action":["intent_delete"],
