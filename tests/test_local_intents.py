@@ -69,6 +69,43 @@ class Classifier(unittest.TestCase):
             ("Wetter und Vorlauftemperatur","ambiguous"),
         ]:
             with self.subTest(q=q):self.assertEqual(intent.classify(q),expected)
+    def test_grid_active_power_aliases(self):
+        """Current active power belongs to configured 'netz', not the LLM."""
+        for utterance in (
+            "Zeige mir die aktuelle Wirkleistung",
+            "Zeige mit die aktuelle Wirkleistung",  # common STT slip
+            "Wie hoch ist die aktuelle Wirkleistung?",
+            "Zeig mir die Wirkleistung aktuell",
+            "Aktuelle Wirkleistung",
+            "Wie hoch ist unsere Netzleistung?",
+            "Zeige die momentane Netzleistung",
+            "Wie viel Watt beziehen wir gerade?",
+            "Wie viel Leistung beziehen wir?",
+            "Wie viel Watt beziehen wir aktuell aus dem Netz?",
+        ):
+            with self.subTest(utterance=utterance):
+                self.assertEqual(intent.classify(utterance), "netz")
+
+    def test_grid_power_aliases_keep_device_specific_intents(self):
+        for utterance,expected in (
+            ("Wie hoch ist die Wirkleistung der Wärmepumpe?", "waermepumpe"),
+            ("Wie hoch ist die Wirkleistung der Waschmaschine?", "waschmaschine"),
+            ("Wie hoch ist die Wirkleistung des Kühlschranks?", "kuehlschrank"),
+            ("Wie hoch ist die Wirkleistung unserer Solaranlage?", "solar"),
+        ):
+            with self.subTest(utterance=utterance):
+                self.assertEqual(intent.classify(utterance), expected)
+        for utterance in (
+            "Wie hoch ist die Wirkleistung des Motors?",
+            "Wie hoch ist die Wirkleistung der Spülmaschine?",
+            "Was bedeutet Wirkleistung?",
+            "Erkläre mir die Wirkleistung",
+            "Zeige die Wirkleistung morgen",
+            "Wie hoch war die Netzleistung gestern?",
+        ):
+            with self.subTest(utterance=utterance):
+                self.assertIsNone(intent.classify(utterance))
+
     def test_do_not_guess(self):
         for q in ["Stelle die Vorlauftemperatur höher","Warum funktioniert meine Heizung nicht?","Was ist eine Wärmepumpe?","Wetter in London","Wie war das Wetter gestern?","Füge Milch zur Einkaufsliste hinzu","Wer war Albert Einstein?"]:
             with self.subTest(q=q):self.assertIsNone(intent.classify(q))
