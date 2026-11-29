@@ -111,7 +111,7 @@ const STYLE=`
 }
 @media(max-width:350px){.hz-ambient-info-content .hz-ambient-items.tafa-details-grid.tafa-sensor-rail{display:flex;grid-template-columns:none}}
 `;
-const validSensor=id=>/^(?:sensor|binary_sensor|number|input_number)\.[a-z0-9_]+$/.test(id);
+const validSensor=id=>/^(?:sensor|binary_sensor|number|input_number|input_boolean|input_select|counter|select)\.[a-z0-9_]+$/.test(id);
 const available=state=>state&&!["","unknown","unavailable","none"].includes(String(state.state??"").toLowerCase());
 function displayValue(state,fmt){
   if(!available(state))return "Keine Daten";
