@@ -1,3 +1,10 @@
+## 0.4.86
+
+- **Period-aware custom sensor intents**: a single `{zeitraum}` phrase covers common German variants for today, this week, this month and this year. Up to two explicitly selected HA sensors per period allow consumption + cost in one spoken response and primary/secondary infobox.
+- Control Center includes a collapsible responsive period editor and supports `{wert2}`, `{einheit2}`, `{name2}`, `{zeitraum}` response placeholders. Custom intent changes remain live without restarts.
+- Requires existing HA-aggregated period sensors; never extrapolates monthly/yearly values from instantaneous W measurements or permits arbitrary code/regex. Old single-sensor intents and backend aliases are compatible.
+- TAFA HA integration **0.5.20**. One Core restart after updating the App is needed to load these new Python components.
+
 ## 0.4.85
 
 - New **Sprachbefehle & Intents** tab in TAFA Control Center: create, edit, enable/disable or delete custom read-only sensor queries. Choose an existing Home Assistant sensor, enter up to 12 exact voice variants, customize spoken text with {wert}, {einheit} and {name}, and optionally display the standard sensor infobox.
