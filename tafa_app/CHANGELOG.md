@@ -4,7 +4,7 @@
 - Neuer Intent-Muster-Tester, schreibgeschützte Analyse bisheriger TAFA-Konversationsgruppen und aktuelle Sensorzustands-/Aktualitätsindikatoren.
 - Benachrichtigungen: begrenzte Zustellversuchs-Historie (Annahme durch HA ist keine Alexa-Wiedergabebestätigung) und ausdrücklicher Testversand mit Sicherheitsabfrage sowie Sperrzeit.
 - Multiroom-Isolationstests, reduzierte CPU-Last der versteckten Ambient-Sphere, gemessene Draw-/FPS-Werte und ein erster Infobox-Vorlagenkatalog.
-- Konsolidierter Release-Qualitätsworkflow; Integration und App-Bundle werden synchron gehalten. Bestehende Intents, HA-Automationen und persönliche Dashboards werden nicht automatisch überschrieben.
+- Konsolidierter Release-Qualitätsworkflow mit erzwungenem Frontend-Cacheversionstest; Integration und App-Bundle werden synchron gehalten. Bestehende Intents, HA-Automationen und persönliche Dashboards werden nicht automatisch überschrieben.
 - **Migration:** Im produktiven HA sind ein App-Update, die Übernahme der Integration und ein einmaliger HA-Core-Neustart erforderlich; Legacy-Satzgruppen werden zunächst nicht deaktiviert.
 
 ## 0.4.89

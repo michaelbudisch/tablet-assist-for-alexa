@@ -54,5 +54,7 @@ jobs:
           python -m unittest discover -s tafa_app/tests -p 'test_control_center_layout.py' -v
           python -m unittest discover -s tafa_app/tests -p 'test_docker_bundle.py' -v
           python -m unittest discover -s tafa_app/tests -p 'test_conversation_agent.py' -v
+      - name: Frontend cache version protection
+        run: python -m unittest discover -s tests -p 'test_tafa_frontend_cache_version.py' -v
       - name: Frontend source mirror
         run: python scripts/tafa_frontend_cleanup.py --repo-check
