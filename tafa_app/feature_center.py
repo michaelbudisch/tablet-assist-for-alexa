@@ -118,7 +118,7 @@ def discover_entities(token):
         ident = raw.get("entity_id", "")
         if not isinstance(ident, str) or not ENTITY_RE.fullmatch(ident):
             continue
-        if ident.split(".", 1)[0] not in {"sensor", "weather", "todo", "switch", "schedule", "camera", "light", "climate", "notify"}:
+        if ident.split(".", 1)[0] not in {"sensor", "binary_sensor", "input_number", "input_boolean", "input_select", "counter", "number", "select", "weather", "todo", "switch", "schedule", "camera", "light", "climate", "notify"}:
             continue
         attributes = raw.get("attributes") if isinstance(raw.get("attributes"), dict) else {}
         unit = attributes.get("unit_of_measurement") or ""
