@@ -2,7 +2,9 @@
 
 Home Assistant executes local intents before the TAFA conversation entity.
 Only actual, confirmed state transitions with a paired recent TAFA wake
-produce cards; an intended service call alone never claims success.
+produce scoped TAFA confirmation events. A Home Assistant automation
+controls the presentation when one is configured. A guarded fallback
+preserves the default infobox on fresh installs without that automation.
 """
 from time import monotonic
 
@@ -16,7 +18,8 @@ from .switch_notice_logic import (
 
 KEY = "native_switch_notice"
 WAKE_EVENT = "tafa_android_wakeword_routed"
-NOTICE_EVENT = "tafa_infobox_show"
+CONFIRMED_EVENT = "tafa_switch_confirmed"
+FALLBACK_NOTICE_EVENT = "tafa_infobox_show"
 
 
 def setup_switch_intent_bridge(hass):
@@ -73,12 +76,8 @@ def setup_switch_intent_bridge(hass):
             return
         route["seen"].add(entity_id)
         route["context_id"] = context.id
-        friendly = str(state.attributes.get("friendly_name") or entity_id)[:90]
-        action = "einschalten" if desired == "on" else "ausschalten"
-        hass.bus.async_fire(NOTICE_EVENT, {
-            "template": "switch",
-            "title": "TAFA · Schaltauftrag",
-            "message": friendly + ": " + action,
+        confirmation = {
+            "source": "native_assist",
             "entity_id": entity_id,
             "requested_state": desired,
             "previous_state": previous,
@@ -86,7 +85,20 @@ def setup_switch_intent_bridge(hass):
             "room": route["room"],
             "seconds": 12,
             "request_id": "native-" + context.id[:48] + "-" + entity_id[:40],
-        }, context=context)
+        }
+        if hass.bus.async_listeners().get(CONFIRMED_EVENT, 0):
+            # The registered HA automation owns presentation and wording.
+            # No direct infobox event is sent on this path.
+            hass.bus.async_fire(CONFIRMED_EVENT, confirmation, context=context)
+        else:
+            # Backward compatibility: public TAFA installations without a
+            # custom HA automation must keep their confirmed switch cards.
+            friendly = str(state.attributes.get("friendly_name") or entity_id)[:90]
+            message = friendly + (": eingeschaltet" if desired == "on" else ": ausgeschaltet")
+            hass.bus.async_fire(FALLBACK_NOTICE_EVENT, {
+                **confirmation, "template": "switch",
+                "title": "TAFA · Switch", "message": message,
+            }, context=context)
 
     @callback
     def state_changed(event):

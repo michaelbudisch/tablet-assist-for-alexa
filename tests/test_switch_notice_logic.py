@@ -56,6 +56,12 @@ class SwitchNoticeLogicTests(unittest.TestCase):
                   /"switch_intent_bridge.py").read_text()
         self.assertIn("EVENT_STATE_CHANGED, state_changed", source)
         self.assertNotIn("EVENT_CALL_SERVICE", source)
+        self.assertIn('CONFIRMED_EVENT = "tafa_switch_confirmed"', source)
+        self.assertIn('FALLBACK_NOTICE_EVENT = "tafa_infobox_show"', source)
+        self.assertIn('hass.bus.async_listeners().get(CONFIRMED_EVENT, 0)', source)
+        self.assertIn('hass.bus.async_fire(CONFIRMED_EVENT, confirmation, context=context)', source)
+        self.assertIn('"source": "native_assist"', source)
+        self.assertNotIn('hass.bus.async_fire(NOTICE_EVENT', source)
 
     def test_pair_and_one_service_context(self):
         wake={"user_id":"room-user","at":20,"context_id":None}

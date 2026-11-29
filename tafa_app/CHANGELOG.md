@@ -1,3 +1,9 @@
+## 0.4.79
+
+- Native Assist-Schaltzustände werden als validiertes Ereignis `tafa_switch_confirmed` an eine separate Home-Assistant-Automation übergeben. Die Automatisierung bestimmt Infobox-Inhalte und Dauer, ohne Geräte selbst zu schalten.
+- Nach einem bestätigten Zustand und bei aktivem Automations-Listener gibt es keine parallele direkte Infobox aus dem Backend; Raum und gekoppelte Gerätekennung bleiben erhalten.
+- Öffentliche Neuinstallationen ohne eigene Automatisierung behalten die bisherige Schalt-Infobox über einen kompatiblen Fallback. Integration 0.5.13; beide Quellspiegel identisch.
+
 ## 0.4.78
 
 - Eigener, datenschutzbewusst validierter TAFA-Infobox-Typ `heating` für Heizung und Heizöl. Nur freigegebene Sensorquellen werden dem jeweiligen berechtigten Tablet zugestellt.
