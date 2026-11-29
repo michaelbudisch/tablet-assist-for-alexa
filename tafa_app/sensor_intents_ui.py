@@ -8,6 +8,8 @@ import html
 import json
 
 WS_TYPE = "tablet_assist_for_alexa/sensor_intents"
+PERIODS = ("heute", "woche", "monat", "jahr")
+PERIOD_LABELS = {"heute":("Heute","Today"),"woche":("Diese Woche","This week"),"monat":("Dieser Monat","This month"),"jahr":("Dieses Jahr","This year")}
 
 
 def command(token, action, intent_id="", entry=None):
@@ -47,7 +49,10 @@ def command(token, action, intent_id="", entry=None):
 
 def parse_form(fields):
     allowed = {"csrf", "lang", "tab", "action", "intent_id", "name",
-               "entity_id", "phrases", "response", "enabled", "infobox"}
+               "entity_id", "secondary_entity_id", "phrases", "response", "enabled", "infobox"}
+    for period in PERIODS:
+        allowed.update(("period_" + period + "_entity_id",
+                        "period_" + period + "_secondary_entity_id"))
     if set(fields) - allowed or any(len(values) != 1 for values in fields.values()):
         raise ValueError("Ungültige oder doppelte Eingabefelder.")
     getter = lambda key: fields.get(key, [""])[0]
@@ -64,9 +69,16 @@ def parse_form(fields):
     if len(raw) > 1900:
         raise ValueError("Zu viele Sprachvarianten.")
     phrases = [x.strip() for x in raw.splitlines() if x.strip()]
+    periods = {}
+    for period in PERIODS:
+        first = getter("period_" + period + "_entity_id")
+        second = getter("period_" + period + "_secondary_entity_id")
+        if first or second:
+            periods[period] = {"entity_id": first, "secondary_entity_id": second}
     return "upsert", identifier, {
         "name": getter("name"), "entity_id": getter("entity_id"),
-        "phrases": phrases, "response": getter("response"),
+        "secondary_entity_id": getter("secondary_entity_id"),
+        "periods": periods, "phrases": phrases, "response": getter("response"),
         "enabled": getter("enabled") == "1",
         "infobox": getter("infobox") == "1",
     }
@@ -102,11 +114,41 @@ def render_panel(token, lang, csrf, entities):
         is_edit = bool(ident)
         name = row.get("name", "")
         entity = row.get("entity_id", "")
+        secondary = row.get("secondary_entity_id", "")
+        periods = row.get("periods") or {}
         phrases = row.get("phrases") or []
         response = row.get("response", "{name}: {wert} {einheit}.")
         enabled = row.get("enabled", True)
         infobox = row.get("infobox", True)
         title = name if is_edit else t("Neuen Sensor-Intent erstellen", "Create a sensor intent")
+        def sensor_field(field, label, value="",required=False):
+            return (f'<label><span>{esc(label)}</span>'
+                f'<input name="{esc(field)}" type="text" list="tafa-intent-sensor-options" '
+                f'pattern="sensor\\.[a-z0-9_]+" maxlength="150" {"required" if required else ""} '
+                f'value="{esc(value)}" placeholder="sensor.…" autocomplete="off"></label>')
+        period_inputs = []
+        for period in PERIODS:
+            label = PERIOD_LABELS[period][int(en)]
+            pair = periods.get(period) or {}
+            period_inputs.append(
+                '<div class="intent-period-row">'
+                f'<strong>{esc(label)}</strong>'
+                + sensor_field("period_" + period + "_entity_id",
+                      t("Verbrauch / Hauptwert","Consumption / primary value"),
+                      pair.get("entity_id",""))
+                + sensor_field("period_" + period + "_secondary_entity_id",
+                      t("Kosten / Zusatzwert (optional)","Cost / extra value (optional)"),
+                      pair.get("secondary_entity_id",""))
+                + '</div>')
+        period_editor = (
+            '<details class="intent-period-editor" ' + ('open' if periods else '') + '>'
+            f'<summary>{t("Zeiträume & kombinierte Sensoren", "Time periods & combined sensors")}</summary>'
+            '<p class="intent-hint">'+t(
+                "Pro Zeitraum bis zu zwei fertige HA-Sensorwerte zuordnen. TAFA berechnet keine Monats- oder Jahreswerte aus momentanen Wattzahlen.",
+                "Choose up to two existing HA sensors per period. TAFA does not derive monthly or yearly totals from current watts."
+            )+'</p>'
+            + ''.join(period_inputs) + '</details>'
+        )
         tags = " · ".join(phrases[:2])
         hidden = (f'<input type="hidden" name="csrf" value="{esc(csrf)}">'
                   f'<input type="hidden" name="lang" value="{esc(lang)}">'
@@ -118,18 +160,17 @@ def render_panel(token, lang, csrf, entities):
             f'<label><span>{t("Bezeichnung", "Name")}</span>'
             f'<input type="text" required name="name" minlength="2" maxlength="70" '
             f'value="{esc(name)}" placeholder="{esc(t("z. B. Heizraumtemperatur", "e.g. basement temperature"))}"></label>'
-            f'<label><span>{t("Home-Assistant-Sensor", "Home Assistant sensor")}</span>'
-            f'<input name="entity_id" type="text" list="tafa-intent-sensor-options" required '
-            f'pattern="sensor\\.[a-z0-9_]+" maxlength="150" value="{esc(entity)}" '
-            f'placeholder="sensor.…" autocomplete="off"></label>'
-            f'<label><span>{t("Sprachbefehle – eine Variante pro Zeile (max. 12)", "Spoken phrases – one per line (max. 12)")}</span>'
+            + sensor_field("entity_id", t("Aktueller Hauptsensor (optional bei Zeiträumen)","Current primary sensor (optional for periods)"), entity)
+            + sensor_field("secondary_entity_id", t("Aktueller Zusatzsensor (optional)","Current extra sensor (optional)"), secondary)
+            + period_editor
+            f'<label><span>{t("Sprachbefehle (max. 12) – {zeitraum} für variable Zeitangaben", "Voice phrases (max. 12) – {zeitraum} for variable time periods")}</span>'
             f'<textarea name="phrases" required rows="4" maxlength="1900" '
             f'placeholder="{esc(t("Zeige mir die Heizraumtemperatur", "Show me the basement temperature"))}">'
             f'{esc(chr(10).join(phrases))}</textarea></label>'
             f'<label><span>{t("Sprachantwort", "Spoken response")}</span>'
             f'<input type="text" name="response" maxlength="220" required value="{esc(response)}"></label>'
-            '<p class="intent-hint">{wert} · {einheit} · {name} – ' +
-            t("nur diese drei Platzhalter sind erlaubt.", "only these three placeholders are supported.") + '</p>'
+            '<p class="intent-hint">{wert} · {einheit} · {name} · {wert2} · {einheit2} · {name2} · {zeitraum} – ' +
+            t("nur diese Textplatzhalter sind erlaubt. Die zweite Messgröße muss konfiguriert sein, sobald die Vorlage sie benutzt.", "Only these text placeholders are supported. Configure a second sensor whenever the reply uses it.") + '</p>'
             '<div class="intent-checks">'
             f'<label><input type="checkbox" name="enabled" value="1" {"checked" if enabled else ""}>'
             f'{t("Aktiviert", "Enabled")}</label>'
@@ -167,15 +208,17 @@ def render_panel(token, lang, csrf, entities):
                 '</summary>' + form + extra + '</details>')
 
     description = t(
-        "Sensor auswählen, eigene Sprachvarianten festlegen und eine Antwort formulieren. "
-        "TAFA prüft zuerst diese exakt passenden Leseabfragen, danach seine System-Intents und erst zuletzt das LLM. "
-        "Neue Intents sind sofort aktiv – ohne Automation oder HA-Neustart.",
-        "Choose a sensor, define spoken phrases and a response. TAFA checks exact read-only matches "
-        "before built-in intents and LLM fallback. New entries activate without automations or restarting HA."
+        "Bis zu zwei HA-Sensoren pro Zeitraum zuordnen: Heute, Woche, Monat und Jahr. "
+        "Eine Sprachvariante wie „Wie viel Strom hat die Wärmepumpe {zeitraum} verbraucht?“ erkennt automatisch „heute“, „diese Woche“, „diesen Monat“ und „dieses Jahr“. "
+        "TAFA liest ausschließlich bereits vorhandene Sensorwerte – ohne LLM. Neue Einträge gelten ohne Neustart.",
+        "Assign up to two HA sensors for today, week, month and year. "
+        "A voice phrase like “How much energy did the heat pump use {zeitraum}?” expands into supported German period synonyms. "
+        "TAFA reads already aggregated sensor states without an LLM. Entries activate without restarting HA."
     )
     note = t(
-        "Wichtig: Nur aktuelle Sensorwerte; keine Schaltbefehle, historischen Abfragen oder freien Skripte. "
-        "Sprachvarianten dürfen nicht doppelt vorkommen. Es gelten weiterhin die HA-Leseberechtigungen.",
+        "Wichtig: Für Wochen-, Monats- oder Jahreswerte muss bereits ein passender HA-Sensor existieren. "
+        "TAFA schätzt keine Verbrauchswerte. Keine Schaltbefehle, freien Skripte oder rückwirkenden Zeiträume. "
+        "Es gelten weiterhin die HA-Leseberechtigungen.",
         "Read-only current sensor values: no commands, historical queries or executable scripts. "
         "Duplicate utterances are rejected; HA sensor read permissions still apply."
     )
