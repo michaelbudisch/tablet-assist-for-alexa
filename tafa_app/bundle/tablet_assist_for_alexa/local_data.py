@@ -29,8 +29,8 @@ def collection_dates(state,today):
     return sorted(dates)
 
 class LocalData:
-    def __init__(self,hass,cfg,reminders,learning=None):
-        self.learning=learning;self.followups=Followups()
+    def __init__(self,hass,cfg,reminders,learning=None,sensor_intents=None):
+        self.learning=learning;self.sensor_intents=sensor_intents;self.followups=Followups()
         self.hass=hass;self.cfg=cfg;self.reminders=reminders;self.sources=cfg.get("sources",{});self.shop_lock=asyncio.Lock();self.search_sessions={}
 
     async def source(self,key,context,write=False):
@@ -152,6 +152,11 @@ class LocalData:
                 return (article["voice_summary"] +
                         " Die Zutaten und die einzelnen Schritte findest du im geöffneten Rezept."), False
             return article["voice_summary"] or "Der Artikel ist in der Infobox geöffnet.", False
+        # Explicit admin-approved read-only sensor intents win over the
+        # built-in classifier; exact phrase matches never run actions or the LLM.
+        custom=self.sensor_intents.match(text) if self.sensor_intents else None
+        if custom:
+            return await self.sensor_intents.answer(custom,context),False
         request=parse_shopping(text)
         kind=None
         if request is None:
