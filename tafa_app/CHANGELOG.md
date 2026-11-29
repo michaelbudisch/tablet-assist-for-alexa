@@ -1,3 +1,10 @@
+## 0.4.80
+
+- Automatische Alexa-/Echo-Erkennung über Home-Assistant-Registrierungen (Integration `alexa_devices`, Durchsage-Entitäten). Neu hinzugefügte Geräte werden bei jedem Laden neu angeboten; keine fest programmierten Gerätenamen.
+- Administratoren können pro automatischem Hinweis eigene Alexa-Zielgeräte wählen. Die Auswahl wird dauerhaft in den TAFA-Integrationsoptionen statt in begrenzten Input-Text-Helfern gespeichert.
+- Durchsagen prüfen die aktuell registrierten Geräte, Nicht-stören und verfügbare Ruhezeitpläne, bevor sie wie bisher die konfigurierte MP3-Sprachausgabe verwenden. Für noch nicht migrierte Ereignisse bleibt die alte Raumzuordnung als Fallback.
+- Integrationsversion 0.5.14; App-Bundle und Integrationsdateien synchron.
+
 ## 0.4.79
 
 - Native Assist-Schaltzustände werden als validiertes Ereignis `tafa_switch_confirmed` an eine separate Home-Assistant-Automation übergeben. Die Automatisierung bestimmt Infobox-Inhalte und Dauer, ohne Geräte selbst zu schalten.

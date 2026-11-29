@@ -25,6 +25,10 @@ from .vision_camera_ws import vision_camera_config
 from .ha_provision import provision_manifest, resolve_manifest_entities
 from .dashboard_config import async_get_dashboard, async_set_dashboard
 from .announcement import audio_url, allowed_targets
+from .automatic_notice_targets import (
+    EVENTS as AUTOMATIC_NOTICE_EVENTS, automatic_notice_targets_command,
+    active_targets, saved_selections,
+)
 from .reminders import Reminders
 from .local_data import LocalData
 from .tafa_modules import register as register_tafa_modules, unregister as unregister_tafa_modules
@@ -41,7 +45,8 @@ PLATFORMS = [Platform.STT, Platform.TTS, Platform.CONVERSATION, Platform.CAMERA,
 _LOGGER = logging.getLogger(__name__)
 ANNOUNCE_SCHEMA = vol.Schema({
     vol.Required("text"): vol.All(cv.string, vol.Length(min=1, max=500)),
-    vol.Required("rooms"): vol.All(cv.ensure_list, [vol.In(ROOMS)], vol.Length(min=1, max=len(ROOMS))),
+    vol.Optional("rooms", default=[]): vol.All(cv.ensure_list, [vol.In(ROOMS)], vol.Length(max=len(ROOMS))),
+    vol.Optional("event", default=""): vol.In(("", *AUTOMATIC_NOTICE_EVENTS)),
 })
 
 async def async_setup(hass: HomeAssistant, config):
@@ -50,6 +55,7 @@ async def async_setup(hass: HomeAssistant, config):
     websocket_api.async_register_command(hass, article_read_command)
     websocket_api.async_register_command(hass, async_sync_from_app)
     websocket_api.async_register_command(hass, device_admin_command)
+    websocket_api.async_register_command(hass, automatic_notice_targets_command)
     websocket_api.async_register_command(hass, device_settings_subscribe)
     websocket_api.async_register_command(hass, visual_subscribe)
     websocket_api.async_register_command(hass, visual_identity)
@@ -91,11 +97,19 @@ async def async_setup_entry(hass, entry):
 
     async def announce(call: ServiceCall):
         msg = call.data["text"].strip()
-        if not msg or not cfg.get("rooms") or not cfg.get("mp3_base") or not cfg.get("public_audio_base"):
+        event = call.data.get("event", "")
+        if not msg or not cfg.get("mp3_base") or not cfg.get("public_audio_base"):
             raise HomeAssistantError("Configure optional Alexa announcements first.")
-        # Never play to unconfigured/quiet/unavailable rooms.
+        # Event-managed notifications resolve only explicitly opted-in Alexa
+        # devices from HA's actual entity/device registry. Legacy room
+        # announcements keep their existing, compatible room mapping.
+        def resolve_targets():
+            selections = saved_selections(entry)
+            if event and event in selections:
+                return active_targets(hass, selections[event])
+            return allowed_targets(cfg.get("rooms") or {}, call.data["rooms"], hass.states.get)
         async with lock:
-            targets = allowed_targets(cfg["rooms"], call.data["rooms"], hass.states.get)
+            targets = resolve_targets()
             if not targets:
                 raise HomeAssistantError("No enabled announcement targets.")
             try:
@@ -110,7 +124,7 @@ async def async_setup_entry(hass, entry):
                     url = audio_url(cfg["public_audio_base"], body)
             except (aiohttp.ClientError, TimeoutError, ValueError, TypeError, AttributeError) as exc:
                 raise HomeAssistantError("MP3 generation failed.") from None
-            targets = allowed_targets(cfg["rooms"], call.data["rooms"], hass.states.get)
+            targets = resolve_targets()
             if not targets:
                 raise HomeAssistantError("Targets became quiet or unavailable.")
             await hass.services.async_call("notify", "send_message",
