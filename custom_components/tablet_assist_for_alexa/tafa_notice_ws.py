@@ -18,6 +18,7 @@ SWITCH_ENTITY = re.compile(r"^(?:light|switch|input_boolean)\.[a-z0-9_]+$")
 HEATING_SENSOR = re.compile(r"^sensor\.[a-z0-9_]+$")
 HEATING_KEYS = frozenset(("oil_volume", "oil_days", "oil_daily", "oil_reserve",
                          "flow", "return", "outside", "spread"))
+WASTE_KEYS = frozenset(("restmuell", "bioabfall", "papier", "wertstoff"))
 
 
 @websocket_api.websocket_command({vol.Required("type"): COMMAND})
@@ -106,6 +107,19 @@ async def notice_subscribe(hass, connection, msg):
                         (user.is_admin or user.permissions.check_entity(entity_id, POLICY_READ))):
                     visible[key] = entity_id
             presentation.update({"template": "heating", "topic": topic, "sources": visible})
+        elif raw.get("template") == "waste":
+            sources = raw.get("sources", {})
+            if not isinstance(sources, dict) or len(sources) > len(WASTE_KEYS):
+                return
+            visible = {}
+            for key, entity_id in sources.items():
+                if (key not in WASTE_KEYS or not isinstance(entity_id, str)
+                        or not HEATING_SENSOR.fullmatch(entity_id)):
+                    return
+                if (hass.states.get(entity_id) is not None and
+                        (user.is_admin or user.permissions.check_entity(entity_id, POLICY_READ))):
+                    visible[key] = entity_id
+            presentation.update({"template": "waste", "sources": visible})
         connection.send_event(msg["id"], presentation)
 
     unsub = hass.bus.async_listen("tafa_infobox_show", on_notice)
