@@ -8,11 +8,11 @@ import html
 
 def render_dashboard(*, lang, version, default_tab, message, repo, csrf,
                      cards, picker, connection_panel, import_panel, devices_panel, voice_panel, checks, options, setup, pipeline, links, latest,
-                     cache_info, note, install, retry_button, remove_button, mode, features_panel="", intents_panel=""):
+                     cache_info, note, install, retry_button, remove_button, mode, features_panel="", intents_panel="", diagnostics_panel=""):
     en = lang == "en"
     t = lambda de, eng: eng if en else de
     esc = lambda value: html.escape(str(value or ""), quote=True)
-    allowed_tabs = ("overview", "connections", "setup", "features", "intents", "devices", "maintenance", "voice")
+    allowed_tabs = ("overview", "connections", "setup", "features", "intents", "diagnostics", "devices", "maintenance", "voice")
     if default_tab not in allowed_tabs:
         default_tab = "overview"
 
@@ -99,6 +99,7 @@ def render_dashboard(*, lang, version, default_tab, message, repo, csrf,
         ("setup",t("Einstellungen","Settings")),
         ("features",t("Funktionen & Datenquellen","Features & sources")),
         ("intents",t("Sprachbefehle & Intents","Voice commands & intents")),
+        ("diagnostics",t("Sprachdiagnose","Voice diagnostics")),
         ("devices",t("Geräte & Multiroom","Devices & multiroom")),
         ("maintenance",t("Wartung & Hilfe","Maintenance & help")),
     ]
@@ -220,6 +221,12 @@ def render_dashboard(*, lang, version, default_tab, message, repo, csrf,
           "Manage safe, read-only sensor phrases without code, automations or restarts.")}</p>
   </div>
   {intents_panel}
+</section>
+
+<section class="tab-panel" id="diagnostics" role="tabpanel" aria-labelledby="tab-diagnostics">
+  <div class="section-heading"><p class="kicker">{t("DIAGNOSE","DIAGNOSTICS")}</p>
+    <h2>{t("TAFA Sprachdiagnose","TAFA voice diagnostics")}</h2></div>
+  {diagnostics_panel}
 </section>
 
 <section class="tab-panel" id="devices" role="tabpanel" aria-labelledby="tab-devices">

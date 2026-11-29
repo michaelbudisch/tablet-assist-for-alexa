@@ -71,6 +71,7 @@ class VoiceDiagnostics:
     def record(self, kind, *, backend="", status="ok", duration_ms=0,
                fallback=False, device_id=""):
         trace = self.begin(kind, device_id=device_id, route=backend)
+        trace.started -= max(0, float(duration_ms)) / 1000
         trace.mark(kind, duration_ms, "ok" if status == "ok" else "error")
         # preserve provided elapsed time on a separately observed step
         trace.finish(status, backend=backend, fallback=fallback)
@@ -88,7 +89,7 @@ class VoiceDiagnostics:
         self._prune()
         amount = min(self.capacity, max(1, int(limit)))
         # Return copies: caller cannot mutate stored traces.
-        return [{"items": 0}] if False else [
+        return [
             {**item, "steps": [dict(step) for step in item["steps"]]}
             for _, item in list(self._items)[-amount:][::-1]
         ]

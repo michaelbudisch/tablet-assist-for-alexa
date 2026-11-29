@@ -44,6 +44,7 @@ from feature_center import (discover_entities, discover_notify_services, render_
                             render_announcement_rooms, save_source_group,
                             save_announcement_room, active_dashboard_modules, add_dashboard_module)
 from sensor_intents_ui import render_panel as render_sensor_intents, parse_form as parse_sensor_intent_form, command as sensor_intent_command
+from voice_diagnostics_ui import render_panel as render_voice_diagnostics
 
 LOG=logging.getLogger("tafa.app")
 CONFIG=Path("/homeassistant")
@@ -555,6 +556,7 @@ def display(message="",lang="de",default_tab="overview",review=None):
                     device_state.get("room_error") or "ok")
     devices_panel=render_device_center(lang,CSRF,device_state)
     voice_panel=render_voice_panel(lang,CSRF,device_state)
+    diagnostics_panel=render_voice_diagnostics(TOKEN,lang)
     entities, can_read = discover_entities(TOKEN)
     active_modules = active_dashboard_modules(TOKEN)
     features_panel = (render_feature_center(saved_options,lang,CSRF,entities,can_read,active_modules)
@@ -564,7 +566,7 @@ def display(message="",lang="de",default_tab="overview",review=None):
         pipeline=pipeline,
         lang=lang, version=APP_VERSION, default_tab=default_tab,
         message=message, repo=REPO, csrf=CSRF,
-        cards=cards, picker=picker, connection_panel=connection_panel, import_panel=import_panel, devices_panel=devices_panel, voice_panel=voice_panel, features_panel=features_panel, intents_panel=intents_panel, checks=checks,
+        cards=cards, picker=picker, connection_panel=connection_panel, import_panel=import_panel, devices_panel=devices_panel, voice_panel=voice_panel, features_panel=features_panel, intents_panel=intents_panel, diagnostics_panel=diagnostics_panel, checks=checks,
         options={**saved_options, **preferences}, setup=setup,
         links=links, latest=latest, cache_info=cache_info,
         note=note, install=install, retry_button=retry_button,
@@ -693,7 +695,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.respond_json({"error": "Voice action unavailable"}, 503)
         lang="en" if fields.get("lang")==["en"] else "de"
         tab=fields.get("tab",["maintenance"])[0]
-        if tab not in ("overview","connections","setup","features","intents","devices","maintenance","voice"):
+        if tab not in ("overview","connections","setup","features","intents","diagnostics","devices","maintenance","voice"):
             tab="maintenance"
         try:
             action=fields.get("action",["backend"])[0]
