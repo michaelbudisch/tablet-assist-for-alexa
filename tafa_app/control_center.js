@@ -166,6 +166,29 @@
     });
   });
 
+  // Instant client-side filtering: no network calls or changes to stored intents.
+  const intentSearch = document.getElementById("intent-search");
+  const intentCards = [...document.querySelectorAll("#intent-entry-grid .intent-entry")];
+  const intentCount = document.getElementById("intent-visible-count");
+  const intentNoResults = document.getElementById("intent-no-results");
+  if (intentSearch && intentCount && intentNoResults) {
+    const filterIntents = () => {
+      const query = intentSearch.value.trim().toLocaleLowerCase();
+      let visible = 0;
+      for (const item of intentCards) {
+        const match = !query || (item.dataset.intentSearch || "").toLocaleLowerCase().includes(query);
+        item.hidden = !match;
+        if (match) visible++;
+      }
+      intentCount.textContent = query
+        ? (en ? visible + " of " + intentCards.length : visible + " von " + intentCards.length)
+        : intentCards.length + " / 40";
+      intentNoResults.hidden = visible !== 0;
+    };
+    intentSearch.addEventListener("input", filterIntents);
+    filterIntents();
+  }
+
   // Deleting a custom sensor intent is permanent; normal edits/toggles do not prompt.
   document.querySelectorAll("form.intent-delete-form").forEach(form => {
     form.addEventListener("submit", event => {
