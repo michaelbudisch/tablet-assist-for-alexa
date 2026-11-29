@@ -64,8 +64,15 @@ def classify(text):
         ('hp',r'waermepumpe\w*'),
         ('fridge',r'kuehlschrank\w*'),
         ('solar',r'solar\w*|pv\w*|photovoltaik\w*|wechselrichter\w*'),
-        ('grid',r'netzbezug\w*|netzverbrauch\w*|stromnetz|netzeinspeis\w*|einspeis\w*|eingespeist|aus dem netz|ins netz|vom netz')):
+        ('grid',r'netzbezug\w*|netzverbrauch\w*|netzleistung\w*|stromnetz|netzeinspeis\w*|einspeis\w*|eingespeist|aus dem netz|ins netz|vom netz')):
         if has(s,pat):topics.append(key)
+    # Smart-meter active power ("Wirkleistung") is the configured netz sensor.
+    # Do not misroute a specifically named device's power to the grid meter.
+    if not topics and has(s,r'wirkleistung\w*|wirk leistung\w*') and not has(s,r'motor\w*|geraet\w*|spuelmaschine\w*|geschirrspueler\w*|wallbox\w*|heizung\w*|herd\w*|ofen\w*|ladegeraet\w*'):
+        topics.append('grid')
+    # Common spoken variant without explicit "Netz": "Wie viel Watt beziehen wir?"
+    if not topics and has(s,r'bezieh\w*') and has(s,r'watt|leistung\w*') and has(s,r'wir|unser\w*'):
+        topics.append('grid')
     if has(s,r'strompreis\w*|stromkosten\w*|stromtarif\w*|strom|kilowattstunde') and cost and not any(x in topics for x in ('washer','hp','fridge','solar','grid')):topics.append('price')
     if has(s,r'restmuell\w*|restabfall\w*|biomuell\w*|bioabfall\w*|biotonne\w*|altpapier\w*|papiertonne\w*|blaue tonne|gelbe tonne|gelber sack|schwarze tonne|braune tonne|wertstoff\w*|plastikmuell\w*|muell\w*|abfall\w*') or (has(s,r'papier') and has(s,r'abhol\w*|abfuhr\w*|tonne\w*')):topics.append('waste')
     if has(s,r'wetter\w*|regen\w*|regnet\w*|regenschirm\w*|niederschlag\w*|schnee\w*|schnei\w*|frost\w*|friert|wind\w*|sturm\w*|luftdruck\w*|luftfeucht\w*|aussentemperatur\w*|gefuehlt\w*|draussen'):topics.append('weather')
