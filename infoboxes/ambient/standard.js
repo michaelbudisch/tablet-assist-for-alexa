@@ -1,13 +1,104 @@
-/* TAFA Infobox · Standard/Wissen.
- * Kamera-Visualisierung ist als unabhängiger Baustein ausgelagert.
+/* TAFA Ambient standard infobox. Independent from the dashboard renderer.
+ * Supplementary sensor values use lightweight, read-only glass tiles.
  */
 import {appendCameraPreview} from "./camera.js?v=0.5.22";
+
 const node=(tag,cls,text)=>{
-  const el=document.createElement(tag);if(cls)el.className=cls;
+  const el=document.createElement(tag);
+  if(cls)el.className=cls;
   if(text!==undefined&&text!==null)el.textContent=String(text);
   return el;
 };
+const DETAILS={
+  vorlauf:["Vorlauf","mdi:thermometer","heat"],
+  ruecklauf:["Rücklauf","mdi:thermometer","heat"],
+  spreizung:["Spreizung","mdi:thermometer-lines","heat"],
+  preis:["Strompreis","mdi:currency-eur","price"],
+  guenstig:["Günstigster Preis","mdi:currency-eur","price"],
+  netz:["Netzleistung","mdi:transmission-tower","power"],
+  solar:["Solarleistung","mdi:solar-power","solar"],
+  prognose:["Solarprognose","mdi:weather-sunny","solar"],
+  solarheute:["PV heute","mdi:solar-power","solar"],
+  netzheute:["Netzbezug heute","mdi:transmission-tower","power"],
+  einspeisungheute:["Einspeisung heute","mdi:transmission-tower","solar"],
+  heizoel:["Heizölbestand","mdi:barrel","heat"],
+  oelverbrauch:["Heizölverbrauch","mdi:barrel","heat"],
+  waschmaschine:["Waschmaschine","mdi:washing-machine","power"],
+  waschkosten:["Waschkosten","mdi:currency-eur","price"],
+  waschenergie:["Waschverbrauch","mdi:washing-machine","power"],
+  waermepumpe:["Wärmepumpe","mdi:heat-pump","heat"],
+  wpheute:["Wärmepumpe heute","mdi:heat-pump","heat"],
+  wpkosten:["Wärmepumpenkosten","mdi:currency-eur","price"],
+  kuehlschrank:["Kühlschrank","mdi:fridge-outline","power"],
+  kuehlschrankheute:["Kühlschrank heute","mdi:fridge-outline","power"],
+};
+const STYLE=`
+/* Restrict styling to the general Ambient infobox. Feature templates stay untouched. */
+.hz-ambient-info-content .tafa-details-caption{
+  display:flex;align-items:center;gap:9px;margin:15px 0 8px;
+  font:700 10px/1.4 inherit;letter-spacing:.14em;text-transform:uppercase;color:#8bbad6;
+}
+.hz-ambient-info-content .tafa-details-caption::after{
+  content:"";height:1px;min-width:16px;flex:1;
+  background:linear-gradient(90deg,#8abbd844,transparent);
+}
+.hz-ambient-info-content .hz-ambient-items.tafa-details-grid{
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:9px;margin:0;
+}
+.hz-ambient-info-content .tafa-detail-tile{
+  --tafa-detail-accent:#86d9ed;
+  position:relative;display:flex;align-items:center;gap:11px;min-width:0;min-height:62px;
+  padding:10px 12px;overflow:hidden;border-radius:12px;
+  background:linear-gradient(132deg,#1e466360,#0b223a77);
+  border:1px solid #83bedd3c;box-shadow:inset 0 1px #d2f3ff10,0 3px 12px #0311232e;
+  color:#edf7ff;
+}
+.hz-ambient-info-content .tafa-detail-tile::before{
+  content:"";position:absolute;inset:0 auto 0 0;width:2px;
+  background:linear-gradient(180deg,transparent,var(--tafa-detail-accent),transparent);opacity:.9;
+}
+.hz-ambient-info-content .tafa-detail-tile[data-tone="solar"]{--tafa-detail-accent:#eac67d}
+.hz-ambient-info-content .tafa-detail-tile[data-tone="heat"]{--tafa-detail-accent:#f5ab81}
+.hz-ambient-info-content .tafa-detail-tile[data-tone="price"]{--tafa-detail-accent:#a6e1be}
+.hz-ambient-info-content .tafa-detail-tile[data-tone="power"]{--tafa-detail-accent:#82c9fa}
+.hz-ambient-info-content .tafa-detail-icon{
+  flex:none;width:34px;height:34px;display:grid;place-items:center;border-radius:10px;
+  background:color-mix(in srgb,var(--tafa-detail-accent) 12%,transparent);
+  color:var(--tafa-detail-accent);border:1px solid color-mix(in srgb,var(--tafa-detail-accent) 20%,transparent);
+}
+.hz-ambient-info-content .tafa-detail-icon ha-icon{--mdc-icon-size:19px}
+.hz-ambient-info-content .tafa-detail-copy{min-width:0;display:flex;flex-direction:column;gap:3px}
+.hz-ambient-info-content .tafa-detail-label{font-size:10.5px;color:#adcadd;line-height:1.15}
+.hz-ambient-info-content .tafa-detail-value{
+  display:block;font-size:clamp(13px,1.55vw,17px);font-weight:650;line-height:1.2;
+  letter-spacing:-.02em;color:#f1f9ff;font-variant-numeric:tabular-nums;
+  overflow-wrap:anywhere;
+}
+.hz-ambient-info-content .tafa-detail-tile[data-missing="1"]{opacity:.70}
+.hz-ambient-info-content .tafa-detail-tile[data-missing="1"] .tafa-detail-value{color:#a6bdce;font-size:12px;font-weight:500}
+.hz-ambient-info-content .tafa-detail-result{
+  border:1px solid #8aadd12f;background:#09203966;border-radius:9px;
+  padding:9px 12px;min-width:0;color:#cde2f3;font-size:12px;line-height:1.4;overflow-wrap:anywhere;
+}
+@media(max-width:490px){
+  .hz-ambient-info-content .hz-ambient-items.tafa-details-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+  .hz-ambient-info-content .tafa-detail-tile{padding:9px;gap:7px;min-height:59px}
+  .hz-ambient-info-content .tafa-detail-icon{width:27px;height:29px}
+  .hz-ambient-info-content .tafa-detail-icon ha-icon{--mdc-icon-size:17px}
+}
+@media(max-width:350px){.hz-ambient-info-content .hz-ambient-items.tafa-details-grid{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){.hz-ambient-info-content .tafa-detail-tile{transition:none!important}}
+`;
+const validSensor=id=>/^(?:sensor|binary_sensor|number|input_number)\.[a-z0-9_]+$/.test(id);
+const available=state=>state&&!["","unknown","unavailable","none"].includes(String(state.state??"").toLowerCase());
+function displayValue(state,fmt){
+  if(!available(state))return "Keine Daten";
+  return String(fmt(state)||"—").slice(0,64);
+}
+function addCaption(root,text){root.append(node("div","tafa-details-caption",text));}
+
 export function mountStandard(root,card,data,onClose,options={}){
+  const style=node("style");style.textContent=STYLE;root.append(style);
   const title=String(data.title||data.topic||"TAFA Antwort").slice(0,120);
   const message=String(data.message??data.reply??data.answer??"").slice(0,2500);
   const info=options.revealElement;
@@ -21,21 +112,41 @@ export function mountStandard(root,card,data,onClose,options={}){
   close.onclick=()=>onClose?.();header.append(left,close);root.append(header);
   if(message)root.append(node("div","hz-ambient-info-message",message));
   const ring=appendCameraPreview(root,card,data,info);
-  const list=[];
+
+  const fmt=typeof options.formatValue==="function"?options.formatValue:
+    state=>String(state?.state??"—")+(state?.attributes?.unit_of_measurement?" "+state.attributes.unit_of_measurement:"");
+  const sources=data.sources&&typeof data.sources==="object"?Object.entries(data.sources).slice(0,6):[];
+  const readings=sources.filter(([,id])=>typeof id==="string"&&validSensor(id)&&card.h?.states?.[id]);
+  if(readings.length){
+    addCaption(root,"Weitere Sensorwerte");
+    const items=node("div","hz-ambient-items tafa-details-grid");
+    for(const [key,id] of readings){
+      const state=card.h.states[id],def=DETAILS[key];
+      const label=def?.[0]||String(key).replace(/_/g," ").slice(0,36);
+      const tile=node("div","hz-ambient-item tafa-detail-tile");
+      tile.dataset.tone=def?.[2]||"default";
+      if(!available(state))tile.dataset.missing="1";
+      const icon=node("span","tafa-detail-icon");
+      const glyph=node("ha-icon");glyph.setAttribute("icon",def?.[1]||"mdi:gauge");
+      icon.append(glyph);
+      const copy=node("span","tafa-detail-copy");
+      copy.append(node("span","tafa-detail-label",label),node("strong","tafa-detail-value",displayValue(state,fmt)));
+      tile.title=String(state.attributes?.friendly_name||label).slice(0,100);
+      tile.append(icon,copy);items.append(tile);
+    }
+    root.append(items);
+  }
+  const others=[];
   if(Array.isArray(data.results))for(const row of data.results.slice(0,5)){
     const text=typeof row==="string"?row:row?.title||row?.name||row?.snippet;
-    if(text)list.push(String(text).slice(0,220));
-  }
-  const fmt=typeof options.formatValue==="function"?options.formatValue:
-    (state=>String(state?.state??"—"));
-  if(data.sources&&typeof data.sources==="object")for(const [key,id] of Object.entries(data.sources).slice(0,6)){
-    if(typeof id==="string"&&card.h?.states?.[id])list.push(key+": "+fmt(card.h.states[id]));
+    if(text)others.push(String(text).slice(0,220));
   }
   if(data.camera&&typeof data.camera==="string"&&!ring)
-    list.push("Kamera: "+data.camera.replace(/^camera\./,"").replace(/_/g," "));
-  if(list.length){
-    const items=node("div","hz-ambient-items");
-    for(const value of list)items.append(node("div","hz-ambient-item",value));
+    others.push("Kamera: "+data.camera.replace(/^camera\./,"").replace(/_/g," "));
+  if(others.length){
+    if(!readings.length)addCaption(root,data.topic==="search"?"Suchergebnisse":"Weitere Informationen");
+    const items=node("div","hz-ambient-items tafa-details-grid");
+    for(const value of others)items.append(node("div","hz-ambient-item tafa-detail-result",value));
     root.append(items);
   }
   const topic=String(data.topic||"").toLowerCase(),hint=(title+" "+message).toLowerCase();
