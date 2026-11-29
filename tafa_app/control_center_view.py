@@ -8,11 +8,11 @@ import html
 
 def render_dashboard(*, lang, version, default_tab, message, repo, csrf,
                      cards, picker, connection_panel, import_panel, devices_panel, voice_panel, checks, options, setup, pipeline, links, latest,
-                     cache_info, note, install, retry_button, remove_button, mode, features_panel=""):
+                     cache_info, note, install, retry_button, remove_button, mode, features_panel="", intents_panel=""):
     en = lang == "en"
     t = lambda de, eng: eng if en else de
     esc = lambda value: html.escape(str(value or ""), quote=True)
-    allowed_tabs = ("overview", "connections", "setup", "features", "devices", "maintenance", "voice")
+    allowed_tabs = ("overview", "connections", "setup", "features", "intents", "devices", "maintenance", "voice")
     if default_tab not in allowed_tabs:
         default_tab = "overview"
 
@@ -98,6 +98,7 @@ def render_dashboard(*, lang, version, default_tab, message, repo, csrf,
         ("connections",t("Verbindungen","Connections")),
         ("setup",t("Einstellungen","Settings")),
         ("features",t("Funktionen & Datenquellen","Features & sources")),
+        ("intents",t("Sprachbefehle & Intents","Voice commands & intents")),
         ("devices",t("Geräte & Multiroom","Devices & multiroom")),
         ("maintenance",t("Wartung & Hilfe","Maintenance & help")),
     ]
@@ -209,6 +210,16 @@ def render_dashboard(*, lang, version, default_tab, message, repo, csrf,
     <p>{t("Nachrüstbar, ohne vorhandene Dashboards und Automationen zu überschreiben.","Add features later without replacing existing dashboards or automations.")}</p>
   </div>
   {features_panel}
+</section>
+
+<section class="tab-panel" id="intents" role="tabpanel" aria-labelledby="tab-intents">
+  <div class="section-heading">
+    <p class="kicker">{t("SPRACHBEFEHLE", "VOICE COMMANDS")}</p>
+    <h2>{t("Sprachbefehle & Intents", "Voice commands & intents")}</h2>
+    <p>{t("Eigene sichere Sensorabfragen verwalten, ohne Code, Automationen oder HA-Neustart.",
+          "Manage safe, read-only sensor phrases without code, automations or restarts.")}</p>
+  </div>
+  {intents_panel}
 </section>
 
 <section class="tab-panel" id="devices" role="tabpanel" aria-labelledby="tab-devices">
