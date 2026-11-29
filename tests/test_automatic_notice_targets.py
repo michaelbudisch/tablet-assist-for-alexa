@@ -72,7 +72,7 @@ class NoticeDiscoveryTests(unittest.TestCase):
         self.assertEqual(ns["active_targets"](self.hass,["notify.phone"]),[])
 
     def test_existing_room_selection_migrates_without_names(self):
-        entry=NS(options={"rooms":{"Office":{"notify":"notify.office"}}})
+        entry=NS(data={},options={"rooms":{"Office":{"notify":"notify.office"}}})
         self.states["input_text.tafa_hinweis_abfall"]=NS(state=json.dumps(
             {"enabled":False,"rooms":["Office"],"start":"08:00","end":"21:00"}))
         selected=ns["legacy_selections"](self.hass,entry,ns["discover_targets"](self.hass),"abfall")
