@@ -38,7 +38,7 @@ class LocalData:
         if entity and await permitted(self.hass,entity,context,write):return entity
         return None
 
-    async def waste(self,key,kind,context):
+    async def waste(self,key,kind,context,allow_offer=True):
         now=dt_util.now();rows=[];missing=[]
         for source,label in WASTE_LABELS.items():
             if kind in WASTE_LABELS and source!=kind:continue
@@ -58,7 +58,7 @@ class LocalData:
         prefix="Die nächste passende Abholung: "+labels+" am "+first.strftime("%d.%m.%Y")+"."
         if kind=="muell_uebersicht":prefix="Nächste Abholtermine: "+"; ".join(l+" am "+d.strftime("%d.%m.%Y") for d,l in rows)+"."
         if missing:prefix+=" Für "+", ".join(missing)+" fehlen Termine."
-        if first<=now.date() or not self.cfg.get("reminders_enabled"):return prefix,False
+        if first<=now.date() or not allow_offer or not self.cfg.get("reminders_enabled"):return prefix,False
         when=datetime.combine(first-timedelta(days=1),time(18),tzinfo=now.tzinfo)
         if when<=now:when=now+timedelta(minutes=5)
         if when.date()>=first:return prefix,False

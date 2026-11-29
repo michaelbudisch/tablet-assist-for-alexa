@@ -16,7 +16,8 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.exceptions import ServiceValidationError
 
 from .const import DOMAIN, settings
-from .sources import METRICS, SOURCES, UNITS
+from .sources import METRICS, SOURCES, UNITS, WASTE_LABELS
+from .local_intents import WASTE_KEYS
 from .web_search import query_searxng
 
 HEATING_KEYS = ("oil_volume", "oil_days", "oil_daily", "oil_reserve",
@@ -26,6 +27,7 @@ HEATING_SOURCES_SCHEMA = vol.Schema({
     for key in HEATING_KEYS
 })
 METRIC_SCHEMA = vol.Schema({vol.Required("quelle"): vol.In(tuple(METRICS))})
+WASTE_SCHEMA = vol.Schema({vol.Required("kind"): vol.In(tuple(WASTE_KEYS))})
 SEARCH_SCHEMA = vol.Schema({
     vol.Required("suchbegriff"): vol.All(str, vol.Length(min=1, max=200)),
 })
@@ -37,9 +39,12 @@ INFO_SCHEMA = vol.Schema({
     vol.Optional("request_id", default=""): str,
     vol.Optional("device_id", default=""): str,
     vol.Optional("room", default=""): str,
-    vol.Optional("template", default=""): vol.In(("", "switch", "heating")),
+    vol.Optional("template", default=""): vol.In(("", "switch", "heating", "waste")),
     vol.Optional("topic", default=""): vol.In(("", "heizoel", "heizung")),
-    vol.Optional("sources", default={}): HEATING_SOURCES_SCHEMA,
+    vol.Optional("sources", default={}): vol.Any(HEATING_SOURCES_SCHEMA, vol.Schema({
+        vol.Optional(key): vol.All(str, vol.Match(r"^sensor[.][a-z0-9_]+$"))
+        for key in WASTE_LABELS
+    })),
     vol.Optional("entity_id", default=""): str,
     vol.Optional("requested_state", default=""): vol.In(("", "on", "off")),
     vol.Optional("previous_state", default=""): vol.In(("", "on", "off")),
@@ -50,7 +55,7 @@ REQUEST_SCHEMA = vol.Schema({
     vol.Optional("language", default="de"): vol.All(str, vol.Length(min=2, max=12)),
     vol.Optional("conversation_id", default=""): vol.All(str, vol.Length(max=120)),
 })
-SERVICES = ("anfrage_verarbeiten", "sensor_auslesen", "internet_suche", "infobox_anzeigen", "modul_status")
+SERVICES = ("anfrage_verarbeiten", "sensor_auslesen", "internet_suche", "infobox_anzeigen", "modul_status", "waste_collection_read")
 
 
 def register(hass, entry):
@@ -83,6 +88,22 @@ def register(hass, entry):
             "label": label, "value": value, "unit": unit, "text": speech,
             "source_name": state.name[:120],
         }
+
+    async def read_waste(call):
+        """One read-only source of truth for editable HA sentence automations."""
+        local = hass.data.get(DOMAIN, {}).get(entry.entry_id)
+        if local is None:
+            raise ServiceValidationError("TAFA data router not available")
+        kind = call.data["kind"]
+        message, _ = await local.waste("ha-script-readonly", kind, call.context,
+                                       allow_offer=False)
+        keys = (kind,) if kind in WASTE_LABELS else tuple(WASTE_LABELS)
+        sources = {}
+        for key in keys:
+            entity_id = await local.source(key, call.context)
+            if entity_id and hass.states.get(entity_id):
+                sources[key] = entity_id
+        return {"text": message[:2000], "kind": kind, "sources": sources}
 
     async def process_request(call):
         registry = er.async_get(hass)
@@ -152,6 +173,11 @@ def register(hass, entry):
             payload.update({
                 "template": "heating", "topic": topic, "sources": sources,
             })
+        elif d.get("template") == "waste":
+            source_map = d.get("sources") or {}
+            sources = {key: eid for key, eid in source_map.items()
+                       if key in WASTE_LABELS and hass.states.get(eid) is not None}
+            payload.update({"template": "waste", "sources": sources})
         hass.bus.async_fire("tafa_infobox_show", payload, context=call.context)
 
     async def status(call):
@@ -160,7 +186,7 @@ def register(hass, entry):
         return {
             "modules": ["anfrage_verarbeiten", "sensor_auslesen",
                         "internet_suche", "infobox_anzeigen", "sprechen",
-                        "geraet_schalten", "vision", "ambient"],
+                        "geraet_schalten", "waste_collection_read", "vision", "ambient"],
             "configured_sources": sorted(k for k in mapped if k in SOURCES),
             "missing_sources": sorted(k for k in METRICS if k not in mapped),
             "room_count": len(cfg.get("rooms") or {}),
@@ -173,6 +199,9 @@ def register(hass, entry):
                                   supports_response=SupportsResponse.ONLY)
     hass.services.async_register(DOMAIN, "sensor_auslesen", read_sensor,
                                   schema=METRIC_SCHEMA,
+                                  supports_response=SupportsResponse.ONLY)
+    hass.services.async_register(DOMAIN, "waste_collection_read", read_waste,
+                                  schema=WASTE_SCHEMA,
                                   supports_response=SupportsResponse.ONLY)
     hass.services.async_register(DOMAIN, "internet_suche", search,
                                   schema=SEARCH_SCHEMA,
