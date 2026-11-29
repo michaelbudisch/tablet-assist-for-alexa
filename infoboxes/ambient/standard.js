@@ -165,7 +165,7 @@ export function mountStandard(root,card,data,onClose,options={}){
     items.tabIndex=0;items.setAttribute("aria-label","Weitere Sensorwerte, horizontal scrollen");
     for(const [key,id] of readings){
       const state=card.h.states[id],def=DETAILS[key];
-      const label=def?.[0]||String(key).replace(/_/g," ").slice(0,36);
+      const label=key==="sensor_secondary"?data.secondary_label||"Zusatzwert":def?.[0]||String(key).replace(/_/g," ").slice(0,36);
       const tile=node("div","hz-ambient-item tafa-detail-tile");
       tile.dataset.tone=def?.[2]||"default";
       if(!available(state))tile.dataset.missing="1";
