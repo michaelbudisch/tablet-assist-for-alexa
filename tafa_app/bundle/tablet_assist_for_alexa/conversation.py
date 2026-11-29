@@ -141,6 +141,16 @@ class TafaConversation(conversation.ConversationEntity):
             event = {"question": text, "reply": message[:1800], "topic": category,
                      "user_id": getattr(user_input.context, "user_id", None),
                      "device_id": user_input.device_id or "", "sources": sources}
+            # User-created current-sensor intents carry their own primary
+            # source into the shared standard infobox, without hardcoded keys.
+            custom_manager = self._local_data.sensor_intents
+            custom = custom_manager.match(text) if custom_manager else None
+            if custom:
+                if not custom["infobox"]:
+                    return  # spoken reply only, no visual event
+                event["topic"] = "sensor_custom"
+                event["sources"]["sensor_custom"] = custom["entity_id"]
+                event["primary_label"] = custom["name"]
             search_request = bool(SEARCH_PATTERN.match(text.strip()))
             follow_request = bool(FOLLOW_PATTERN.match(text.strip()))
             more_search = bool(SEARCH_CONTINUATION.match(text.strip()))
@@ -345,7 +355,11 @@ class TafaConversation(conversation.ConversationEntity):
             if not prefer_tafa_search and self._local_data.search_context(key):
                 prefer_tafa_search = bool(FOLLOW_PATTERN.match(user_input.text.strip())
                                           or SEARCH_CONTINUATION.match(user_input.text.strip()))
-            if handler is not None and not prefer_tafa_oil and not prefer_tafa_search:
+            prefer_custom = bool(
+                self._local_data.sensor_intents
+                and self._local_data.sensor_intents.match(user_input.text)
+            )
+            if handler is not None and not prefer_tafa_oil and not prefer_tafa_search and not prefer_custom:
                 local = await handler(self.hass, user_input, chat_log)
                 if isinstance(local, str):
                     self._local_data.followups.clear(key)
