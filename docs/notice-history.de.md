@@ -22,3 +22,16 @@ In die Oberfläche werden nur diese ausdrücklich eingeschränkten Diagnosefelde
 Eine echte Endgeräte-Zustellbestätigung benötigt einen bestätigten Rückkanal
 auf dem jeweiligen Gerät. Bis dahin dürfen UI und Dokumentation keine
 Zustellgarantie behaupten.
+
+## Manuelle Testansage
+
+Nach dem Speichern einer aktivierten Hinweisart mit gültigen Zielen kann
+im Dashboard die Aktion **Testansage senden** gewählt werden. Die UI fordert
+vor der hörbaren Ansage eine zusätzliche Bestätigung. Das Testsignal
+verwendet genau den vorhandenen TAFA-Announce-Dienst (inklusive Ruhezeit,
+DND und Berechtigungen), wird pro Ereignis mindestens 60 Sekunden begrenzt
+und erscheint in der Zustellversuchs-Historie als **Test**.
+
+Der Status `accepted_by_ha` bestätigt ausdrücklich **nicht** die tatsächliche
+Alexa-Wiedergabe. Testansagen werden nie automatisch beim Laden der Seite
+ausgelöst.

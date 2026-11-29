@@ -149,7 +149,26 @@ function discover(root,card,detail){
         message.textContent=t("Speichern fehlgeschlagen: ","Save failed: ")+String(error.message||error);
       }finally{save.disabled=false;}
     };
-    actions.append(save,message);item.append(actions);wrap.append(item);
+    const test=el("button",null,t("Testansage senden","Send test announcement"));
+    test.onclick=async()=>{
+      if(!window.confirm(t("Eine hörbare TAFA-Testansage an die aktuell gespeicherten Alexa-Empfänger senden?",
+        "Send an audible TAFA test to the currently saved Alexa recipients?")))return;
+      test.disabled=true;
+      message.classList.remove("tn-fail","tn-warning");
+      message.textContent=t("Testansage wird übergeben …","Submitting test announcement …");
+      try{
+        const outcome=await card.h.callWS({
+          type:"tablet_assist_for_alexa/automatic_notice_targets",action:"test",event});
+        message.textContent=outcome?.accepted_by_ha
+          ?t("Test an Home Assistant übergeben – Wiedergabe noch nicht bestätigt.",
+              "Test accepted by Home Assistant – playback is not confirmed.")
+          :t("Test nicht bestätigt","Test not confirmed");
+      }catch(error){
+        message.classList.add("tn-fail");
+        message.textContent=t("Test fehlgeschlagen: ","Test failed: ")+String(error.message||error);
+      }finally{test.disabled=false;}
+    };
+    actions.append(save,test,message);item.append(actions);wrap.append(item);
   }
 
   // Read-only, ephemeral service handoff history. These entries do not
@@ -167,7 +186,8 @@ function discover(root,card,detail){
       const state=row.status==="accepted"?t("An HA übergeben","Accepted by HA"):
         row.status==="rejected"?t("Abgewiesen","Rejected"):t("Fehlgeschlagen","Failed");
       const line=el("li");
-      line.append(el("strong",null,state+" · "+String(row.event||"manual")));
+      line.append(el("strong",null,state+" · "+String(row.event||"manual")+
+        (row.kind==="test"?t(" (Test)"," (test)"):"")));
       line.append(el("small",null," · "+String(row.at||"").replace("T"," ").slice(0,19)+
         " · "+String(row.target_count??0)+" "+t("Ziele","targets")+
         " · "+String(row.duration_ms??0)+" ms · "+String(row.stage||"")));

@@ -11,6 +11,7 @@ import re
 _EVENT = re.compile(r"^[a-z][a-z0-9_]{0,47}$")
 _STAGES = frozenset(("validate", "select", "generate", "delivery", "accepted"))
 _STATUSES = frozenset(("accepted", "failed", "rejected"))
+_KINDS = frozenset(("automatic", "test"))
 
 
 class NoticeHistory:
@@ -21,10 +22,12 @@ class NoticeHistory:
         self._records = deque(maxlen=self.capacity)
 
     def record(self, *, event="", stage="validate", status="rejected",
+               kind="automatic",
                target_count=0, duration_ms=0):
         label = event if isinstance(event, str) and _EVENT.fullmatch(event) else "manual"
         entry = {
             "event": label,
+            "kind": kind if kind in _KINDS else "automatic",
             "stage": stage if stage in _STAGES else "validate",
             "status": status if status in _STATUSES else "failed",
             "target_count": max(0, min(32, int(target_count))),

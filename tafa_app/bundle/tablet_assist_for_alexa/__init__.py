@@ -53,6 +53,7 @@ ANNOUNCE_SCHEMA = vol.Schema({
     vol.Required("text"): vol.All(cv.string, vol.Length(min=1, max=500)),
     vol.Optional("rooms", default=[]): vol.All(cv.ensure_list, [vol.In(ROOMS)], vol.Length(max=len(ROOMS))),
     vol.Optional("event", default=""): vol.Any("", vol.Match(r"^[a-z][a-z0-9_]{0,47}$")),
+    vol.Optional("test", default=False): bool,
 })
 
 async def async_setup(hass: HomeAssistant, config):
@@ -177,6 +178,9 @@ async def async_setup_entry(hass, entry):
         status = "accepted"
         try:
             await _announce_impl(call, attempt)
+        except asyncio.CancelledError:
+            status = "failed"
+            raise
         except Exception:
             # Never store arbitrary exception messages: they may contain
             # URLs, tokens or user-authored speech content.
@@ -186,6 +190,7 @@ async def async_setup_entry(hass, entry):
             history = hass.data.get(DOMAIN, {}).get("notice_history")
             if history is not None:
                 history.record(event=call.data.get("event", ""),
+                               kind="test" if call.data.get("test") is True else "automatic",
                                stage=attempt["stage"], status=status,
                                target_count=attempt["target_count"],
                                duration_ms=round((monotonic()-started)*1000))
