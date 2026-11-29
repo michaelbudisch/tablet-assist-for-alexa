@@ -88,6 +88,28 @@ const STYLE=`
 }
 @media(max-width:350px){.hz-ambient-info-content .hz-ambient-items.tafa-details-grid{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){.hz-ambient-info-content .tafa-detail-tile{transition:none!important}}
+
+.hz-ambient-info[data-layout="standard"][data-primary-metric="1"]{max-height:min(58dvh,480px)}
+.hz-ambient-info[data-layout="standard"][data-primary-metric="1"] .hz-ambient-info-content{max-height:min(55dvh,450px)}
+.hz-ambient-info-content .tafa-primary-reading{margin:4px 0 8px;padding:11px 14px 13px;border-radius:13px;border:1px solid #71cbe887;background:linear-gradient(125deg,#1e507b76,#0b2a466f);box-shadow:inset 0 1px #c1eaff23,0 0 18px #35bfe717}
+.hz-ambient-info-content .tafa-primary-label{display:flex;align-items:center;gap:7px;color:#a9def0;font-size:11px;font-weight:650;letter-spacing:.05em}
+.hz-ambient-info-content .tafa-primary-label ha-icon{--mdc-icon-size:18px;color:#7cdaeb}
+.hz-ambient-info-content .tafa-primary-value-line{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin-top:3px;font-variant-numeric:tabular-nums}
+.hz-ambient-info-content .tafa-primary-value{font-size:clamp(34px,5.5vw,51px);font-weight:770;line-height:1.12;letter-spacing:-.045em;color:#f4fbff;text-shadow:0 0 20px #73d8ec31;overflow-wrap:anywhere}
+.hz-ambient-info-content .tafa-primary-unit{font-size:clamp(14px,2vw,19px);font-weight:600;color:#9ed7e7}
+.hz-ambient-info[data-layout="standard"][data-primary-metric="1"] .hz-ambient-info-message{font-size:clamp(12px,1.3vw,14px);line-height:1.4;color:#b8cddd}
+.hz-ambient-info-content .hz-ambient-items.tafa-details-grid.tafa-sensor-rail{display:flex;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;gap:7px;margin:0;padding:2px 2px 7px;max-width:100%;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;scrollbar-width:thin;scrollbar-color:#78aeca65 transparent}
+.hz-ambient-info-content .tafa-sensor-rail .tafa-detail-tile{flex:0 0 143px;min-height:48px;gap:8px;padding:7px 9px;opacity:.84;border-color:#78afd62a;background:#09253c67}
+.hz-ambient-info-content .tafa-sensor-rail .tafa-detail-icon{width:26px;height:26px;border-radius:7px}
+.hz-ambient-info-content .tafa-sensor-rail .tafa-detail-icon ha-icon{--mdc-icon-size:16px}
+.hz-ambient-info-content .tafa-sensor-rail .tafa-detail-label{font-size:10px}
+.hz-ambient-info-content .tafa-sensor-rail .tafa-detail-value{font-size:13px;font-weight:580}
+@media(max-width:490px){
+  .hz-ambient-info-content .hz-ambient-items.tafa-details-grid.tafa-sensor-rail{display:flex;grid-template-columns:none;gap:6px}
+  .hz-ambient-info-content .tafa-sensor-rail .tafa-detail-tile{flex:0 0 131px;min-height:44px;padding:7px}
+  .hz-ambient-info-content .tafa-primary-value{font-size:clamp(32px,9vw,44px)}
+}
+@media(max-width:350px){.hz-ambient-info-content .hz-ambient-items.tafa-details-grid.tafa-sensor-rail{display:flex;grid-template-columns:none}}
 `;
 const validSensor=id=>/^(?:sensor|binary_sensor|number|input_number)\.[a-z0-9_]+$/.test(id);
 const available=state=>state&&!["","unknown","unavailable","none"].includes(String(state.state??"").toLowerCase());
