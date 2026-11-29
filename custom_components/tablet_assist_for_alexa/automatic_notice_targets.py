@@ -31,10 +31,17 @@ def discover_targets(hass):
         by_device.setdefault(entity.device_id, []).append(entity)
     results = []
     for identifier, siblings in by_device.items():
+        # Existing TAFA MP3 audio uses Alexa's "speak" notifier. Prefer
+        # that playback channel; fall back to "announce" when necessary.
         speaker = next((
             row for row in siblings
-            if row.domain == "notify" and row.translation_key == "announce"
+            if row.domain == "notify" and row.translation_key == "speak"
         ), None)
+        if speaker is None:
+            speaker = next((
+                row for row in siblings
+                if row.domain == "notify" and row.translation_key == "announce"
+            ), None)
         if speaker is None:
             continue
         device = devices.async_get(identifier)

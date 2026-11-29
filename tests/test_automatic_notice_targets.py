@@ -46,7 +46,7 @@ class NoticeDiscoveryTests(unittest.TestCase):
 
     def test_registry_based_discovery(self):
         targets=ns["discover_targets"](self.hass)
-        self.assertEqual([a["entity_id"] for a in targets],["notify.office"])
+        self.assertEqual([a["entity_id"] for a in targets],["notify.office_speak"])
         self.assertEqual(targets[0]["name"],"Office Echo")
         self.assertEqual(targets[0]["area_name"],"Office")
         self.assertEqual(targets[0]["dnd_entity"],"switch.office_dnd")
@@ -57,26 +57,30 @@ class NoticeDiscoveryTests(unittest.TestCase):
         self.devices["dev2"]=NS(name="New Alexa",name_by_user=None,area_id=None,disabled_by=None)
         self.states["notify.new_speaker"]=NS(state="unknown")
         names=[x["entity_id"] for x in ns["discover_targets"](self.hass)]
-        self.assertEqual(names,["notify.new_speaker","notify.office"])
-        entry=NS(options={"automatic_notice_targets":{"abfall":["notify.office"]}})
-        self.assertEqual(ns["saved_selections"](entry)["abfall"],["notify.office"])
+        self.assertEqual(names,["notify.new_speaker","notify.office_speak"])
+        entry=NS(options={"automatic_notice_targets":{"abfall":["notify.office_speak"]}})
+        self.assertEqual(ns["saved_selections"](entry)["abfall"],["notify.office_speak"])
+
+    def test_announce_only_alexa_still_supported(self):
+        self.entities=[row for row in self.entities if row.translation_key!="speak"]
+        self.assertEqual([x["entity_id"] for x in ns["discover_targets"](self.hass)],["notify.office"])
 
     def test_dnd_and_quiet_block_selected_targets(self):
-        self.assertEqual(ns["active_targets"](self.hass,["notify.office","notify.office"]),["notify.office"])
+        self.assertEqual(ns["active_targets"](self.hass,["notify.office_speak","notify.office_speak"]),["notify.office_speak"])
         self.states["switch.office_dnd"]=NS(state="on")
-        self.assertEqual(ns["active_targets"](self.hass,["notify.office"]),[])
+        self.assertEqual(ns["active_targets"](self.hass,["notify.office_speak"]),[])
         self.states["switch.office_dnd"]=NS(state="off")
         self.states["schedule.tafa_ruhe_office"]=NS(state="on")
-        self.assertEqual(ns["active_targets"](self.hass,["notify.office"]),[])
+        self.assertEqual(ns["active_targets"](self.hass,["notify.office_speak"]),[])
         self.states["schedule.tafa_ruhe_office"]=NS(state="off")
         self.assertEqual(ns["active_targets"](self.hass,["notify.phone"]),[])
 
     def test_existing_room_selection_migrates_without_names(self):
-        entry=NS(data={},options={"rooms":{"Office":{"notify":"notify.office"}}})
+        entry=NS(data={},options={"rooms":{"Office":{"notify":"notify.office_speak"}}})
         self.states["input_text.tafa_hinweis_abfall"]=NS(state=json.dumps(
             {"enabled":False,"rooms":["Office"],"start":"08:00","end":"21:00"}))
         selected=ns["legacy_selections"](self.hass,entry,ns["discover_targets"](self.hass),"abfall")
-        self.assertEqual(selected,["notify.office"])
+        self.assertEqual(selected,["notify.office_speak"])
 
     def test_contract_and_bundle_consistency(self):
         self.assertEqual(SOURCE.read_bytes(),

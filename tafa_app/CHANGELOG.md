@@ -1,3 +1,9 @@
+## 0.4.81
+
+- Automatisch erkannte Alexas verwenden nach Möglichkeit denselben `speak`-Kanal, der bereits für TAFA MP3-Audio funktionierte. Falls ein Gerät nur `announce` unterstützt, wird dieser genutzt.
+- Vorhandene Raumzuordnungen (z. B. Büro) werden damit in die neue Empfängerauswahl übernommen. Nichts wird automatisch eingeschaltet.
+- App 0.4.81 / Integration 0.5.15.
+
 ## 0.4.80
 
 - Automatische Alexa-/Echo-Erkennung über Home-Assistant-Registrierungen (Integration `alexa_devices`, Durchsage-Entitäten). Neu hinzugefügte Geräte werden bei jedem Laden neu angeboten; keine fest programmierten Gerätenamen.
