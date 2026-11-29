@@ -44,6 +44,7 @@ local=importlib.import_module("tablet_test.local_data")
 weather=importlib.import_module("tablet_test.weather_data")
 follow=importlib.import_module("tablet_test.followups")
 learn=importlib.import_module("tablet_test.learning")
+custom_intents=importlib.import_module("tablet_test.sensor_intents")
 CTX=NS(user_id=None)
 
 class Classifier(unittest.TestCase):
@@ -201,6 +202,59 @@ class Operations(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(keep);self.assertIn("23.11.2026",msg);self.assertIsNone(r.item)
         msg,keep=await d.handle("b","Wie wird das Wetter morgen?",CTX)
         self.assertIn("bewölkt",msg)
+
+class CustomSensorIntents(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        self.entity = "sensor.test_custom_read"
+        self.hass = NS(
+            states={self.entity:NS(state="21.54", attributes={"unit_of_measurement":"°C"})},
+            auth=NS(async_get_user=AsyncMock(
+                return_value=NS(permissions=NS(check_entity=lambda entity, permission:False)))),
+        )
+        self.manager = custom_intents.SensorIntents(self.hass, NS(entry_id="custom-test"))
+
+    async def test_create_update_toggle_delete_without_restart(self):
+        await self.manager.load()
+        row = dict(name="Heizraum", entity_id=self.entity,
+                   phrases=["Zeig mir die Heizraumtemperatur", "Wie warm ist es im Heizraum?"],
+                   response="Im {name} sind es {wert} {einheit}.",
+                   enabled=True, infobox=True)
+        saved = await self.manager.edit("upsert", data=row)
+        self.assertEqual(len(saved["items"]), 1)
+        matched = self.manager.match("Hey Jarvis, zeig mir die Heizraumtemperatur!")
+        self.assertIsNotNone(matched)
+        self.assertEqual((await self.manager.answer(matched, CTX)),
+                         "Im Heizraum sind es 21,54 °C.")
+        self.assertIsNone(self.manager.match("Zeige die Wohnzimmertemperatur"))
+        reader = local.LocalData(self.hass, {}, None, sensor_intents=self.manager)
+        self.assertEqual((await reader.handle("test", "Wie warm ist es im Heizraum?", CTX))[0],
+                         "Im Heizraum sind es 21,54 °C.")
+        user_context=NS(user_id="not-authorized")
+        self.assertIn("nicht erlaubt", await self.manager.answer(matched, user_context))
+        identifier = saved["items"][0]["id"]
+        await self.manager.edit("toggle", identifier)
+        self.assertIsNone(self.manager.match("Zeig mir die Heizraumtemperatur"))
+        await self.manager.edit("toggle", identifier)
+        self.assertIsNotNone(self.manager.match("Zeig mir die Heizraumtemperatur"))
+        await self.manager.edit("delete", identifier)
+        self.assertIsNone(self.manager.match("Zeig mir die Heizraumtemperatur"))
+
+    async def test_conflicts_and_unsafe_commands_are_rejected(self):
+        base = dict(name="Heizraum", entity_id=self.entity,
+                    phrases=["Wie warm ist der Heizraum?"], response="{wert} {einheit}",
+                    enabled=True, infobox=True)
+        await self.manager.edit("upsert", data=base)
+        with self.assertRaises(ValueError):
+            await self.manager.edit("upsert", data={**base, "name":"Anders"})
+        for phrase in ("Schalte das Licht aus", "Lösche alle Geräte",
+                       "Wie warm war es gestern?", "Erkläre mir die Heizung"):
+            with self.subTest(phrase=phrase), self.assertRaises(ValueError):
+                await self.manager.edit("upsert", data={**base, "phrases":[phrase]})
+        with self.assertRaises(ValueError):
+            await self.manager.edit("upsert", data={**base,"phrases":["Was ist jetzt die Temperatur?"],
+                                                       "response":"{wert.__class__}"})
+        self.assertEqual(len(self.manager.rows),1)
+
 
 class ContextAndLearning(unittest.IsolatedAsyncioTestCase):
     def test_followups(self):
