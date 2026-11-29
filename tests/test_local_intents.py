@@ -256,6 +256,77 @@ class CustomSensorIntents(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(self.manager.rows),1)
 
 
+    async def test_helper_state_rules_and_other_readable_domains(self):
+        self.hass.states["sensor.pump_status"] = NS(
+            state="Boost", attributes={}, name="Pump Status")
+        self.hass.states["sensor.pump_power"] = NS(
+            state="620", attributes={"unit_of_measurement":"W"}, name="Pump Power")
+        self.hass.states["binary_sensor.pump_problem"] = NS(
+            state="off", attributes={}, name="Pump Fault")
+        self.hass.states["input_number.pump_goal"] = NS(
+            state="50", attributes={"unit_of_measurement":"°C"}, name="Pump Target")
+        await self.manager.load()
+        row = dict(
+            name="Wärmepumpe", entity_id="sensor.pump_status",
+            secondary_entity_id="sensor.pump_power",
+            phrases=["Wie ist der Status der Wärmepumpe"],
+            response="Status {status}. Leistung: {wert2} {einheit2}.",
+            state_rules=[
+                {"state":"Boost", "response":"Boost aktiv, {wert2} {einheit2}."},
+                {"state":"Standby", "response":"Wärmepumpe Standby, {wert2} {einheit2}."}],
+            enabled=True, infobox=True,
+        )
+        await self.manager.edit("upsert", data=row)
+        self.assertEqual(await self.manager.answer(self.manager.match(
+            "Wie ist der Status der Wärmepumpe"), CTX), "Boost aktiv, 620 W.")
+        self.hass.states["sensor.pump_status"].state="Standby"
+        self.assertIn("Standby", await self.manager.answer(
+            self.manager.match("Wie ist der Status der Wärmepumpe"), CTX))
+        fault=dict(name="Störungsstatus",entity_id="binary_sensor.pump_problem",
+                   phrases=["Hat die Wärmepumpe eine Störung"],
+                   response="Status: {status}",state_rules=[
+                     {"state":"on","response":"Störung erkannt"},
+                     {"state":"off","response":"Keine Störung erkannt"}],
+                   unavailable_response="Störungszustand nicht verfügbar",
+                   enabled=True,infobox=True)
+        await self.manager.edit("upsert",data=fault)
+        self.assertEqual(await self.manager.answer(self.manager.match(
+            "Hat die Wärmepumpe eine Störung"), CTX),"Keine Störung erkannt")
+        self.hass.states["binary_sensor.pump_problem"].state="unavailable"
+        self.assertEqual(await self.manager.answer(self.manager.match(
+            "Hat die Wärmepumpe eine Störung"), CTX),"Störungszustand nicht verfügbar")
+        target=dict(name="Zieltemperatur",entity_id="input_number.pump_goal",
+                    phrases=["Welches Warmwasserziel gilt"],
+                    response="Sollwert {wert} {einheit}.",
+                    enabled=True,infobox=True)
+        await self.manager.edit("upsert",data=target)
+        self.assertEqual(await self.manager.answer(self.manager.match(
+            "Welches Warmwasserziel gilt"), CTX),"Sollwert 50 °C.")
+
+    async def test_freshness_warning_and_rule_validation(self):
+        self.hass.states[self.entity].last_updated=(
+            datetime.now(timezone.utc)-timedelta(minutes=61))
+        await self.manager.load()
+        row=dict(name="Außentemperatur",entity_id=self.entity,
+                 phrases=["Wie warm ist es draußen"],
+                 response="Außen: {wert} {einheit}",
+                 stale_after_minutes=30,
+                 stale_response="Außensensor länger als 30 Minuten nicht aktualisiert.",
+                 enabled=True,infobox=True)
+        await self.manager.edit("upsert",data=row)
+        result=await self.manager.answer(self.manager.match("Wie warm ist es draußen"),CTX)
+        self.assertIn("nicht aktualisiert",result)
+        for bad in (
+            {"state_rules":[{"state":"on","response":"hi"},{"state":"ON","response":"no"}]},
+            {"state_rules":[{"state":"on","response":"{{ dangerous }}"}]},
+            {"stale_after_minutes":-1},
+            {"stale_after_minutes":2000},
+            {"entity_id":"script.unsafe"},
+            {"entity_id":"switch.unsafe"},
+        ):
+            with self.subTest(bad=bad),self.assertRaises(ValueError):
+                await self.manager.edit("upsert",data={**row, **bad})
+
     async def test_period_synonyms_two_sensor_values_and_missing_period(self):
         month = "sensor.pump_month_kwh"
         cost = "sensor.pump_month_eur"
