@@ -62,6 +62,49 @@ DETECT = (
 )
 
 
+
+# Bounded Home Assistant-style sentence grammar: (a|b) required and [word] optional.
+# No nesting, regular expressions, executable templates or HA service calls.
+_PATTERN_PART = re.compile(r"\(([^()\[\]]+)\)|\[([^\[\]()]+)\]")
+MAX_PATTERN_EXPANSIONS = 192
+MAX_ROW_EXPANSIONS = 1024
+
+
+def expand_sentence_pattern(value):
+    """Expand only literal alternatives and optional text, with strict limits."""
+    if not isinstance(value, str) or not 3 <= len(value.strip()) <= 140:
+        raise ValueError("Sprachvariante muss 3 bis 140 Zeichen lang sein.")
+    if any(char in value for char in ("\\", "*", "^", "$", "\n", "\r")):
+        raise ValueError("Nur (A|B), [Wort] und {zeitraum} sind erlaubt.")
+    variants = [""]
+    cursor = 0
+    for group in _PATTERN_PART.finditer(value):
+        literal = value[cursor:group.start()]
+        if any(c in literal for c in "()[]|"):
+            raise ValueError("Ungültige oder verschachtelte Satzklammer.")
+        options = (group.group(1).split("|") if group.group(1) is not None
+                   else [""] + group.group(2).split("|"))
+        if any(not alternative.strip() for alternative in options if alternative != ""):
+            raise ValueError("Leere Alternativen sind nicht zulässig.")
+        if any(alternative == "" for alternative in options[1:]):
+            raise ValueError("Leere Alternativen sind nicht zulässig.")
+        if len(variants) * len(options) > MAX_PATTERN_EXPANSIONS:
+            raise ValueError("Zu viele Satzvarianten (maximal 192 pro Zeile).")
+        variants = [prefix + literal + alternative for prefix in variants
+                    for alternative in options]
+        cursor = group.end()
+    tail = value[cursor:]
+    if any(c in tail for c in "()[]|"):
+        raise ValueError("Ungültige oder nicht geschlossene Satzklammer.")
+    seen, normalized = set(), []
+    for text in variants:
+        phrase = clean_phrase(text + tail, allow_slot=True)
+        if phrase not in seen:
+            seen.add(phrase)
+            normalized.append(phrase)
+    return tuple(normalized)
+
+
 def clean_phrase(value, allow_slot=False):
     if not isinstance(value, str) or len(value) > 140:
         raise ValueError("Sprachbefehl muss Text mit maximal 140 Zeichen sein.")
@@ -155,7 +198,12 @@ def validate_row(value):
         raise ValueError("Mindestens einen Sensor oder einen Zeitbereich zuordnen.")
     if not isinstance(phrases, list) or not 1 <= len(phrases) <= MAX_PHRASES:
         raise ValueError("1 bis 12 Sprachvarianten sind erlaubt.")
-    cleaned = [clean_phrase(x, allow_slot=True) for x in phrases]
+    cleaned = []
+    for raw in phrases:
+        expand_sentence_pattern(raw)  # Validation covers every expanded variant.
+        # Preserve the syntax on editable records; plain phrases remain normalized.
+        cleaned.append(clean_phrase(raw, allow_slot=True)
+                       if not any(c in raw for c in "()[]|") else raw.strip())
     if len(set(cleaned)) != len(cleaned):
         raise ValueError("Doppelte Sprachvarianten sind nicht erlaubt.")
     if any(SLOT in x for x in cleaned) and not clean_periods:
@@ -184,13 +232,14 @@ def validate_row(value):
 
 
 def expanded_phrases(row):
-    for phrase in row["phrases"]:
-        if SLOT in phrase:
-            for period, variants in PERIOD_SYNONYMS.items():
-                for variant in variants:
-                    yield phrase.replace(SLOT, variant), period
-        else:
-            yield phrase, period_from_phrase(phrase) if row["periods"] else None
+    for authored_phrase in row["phrases"]:
+        for phrase in expand_sentence_pattern(authored_phrase):
+            if SLOT in phrase:
+                for period, variants in PERIOD_SYNONYMS.items():
+                    for variant in variants:
+                        yield clean_phrase(phrase.replace(SLOT, variant)), period
+            else:
+                yield phrase, period_from_phrase(phrase) if row["periods"] else None
 
 
 def index_rows(rows):
@@ -198,7 +247,11 @@ def index_rows(rows):
     for row in rows:
         if not row["enabled"]:
             continue
+        unique_for_row = set()
         for phrase, period in expanded_phrases(row):
+            unique_for_row.add(phrase)
+            if len(unique_for_row) > MAX_ROW_EXPANSIONS:
+                raise ValueError("Zu viele Satzvarianten pro Intent (maximal 1024).")
             previous = result.get(phrase)
             if previous and previous[0]["id"] != row["id"]:
                 raise ValueError("Eine Sprachvariante wird bereits von einem anderen Intent benutzt.")
