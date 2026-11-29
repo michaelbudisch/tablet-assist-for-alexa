@@ -384,3 +384,14 @@ border-radius:8px;padding:8px;background:var(--surface);color:var(--ink)}
 .intent-period-row input[type=text]{min-width:0;width:100%}
 @media(max-width:700px){.intent-period-editor .intent-period-row{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.intent-period-row>strong{grid-column:1/-1}}
 @media(max-width:430px){.intent-period-editor .intent-period-row{grid-template-columns:minmax(0,1fr)}.intent-period-row>strong{grid-column:auto}}
+
+
+/* HA helper binding blocks: preserve the user's computed HA value and read-only state rules. */
+.intent-logic-editor .intent-rule-row{display:grid;grid-template-columns:minmax(125px,.8fr) minmax(0,2fr);gap:10px;padding:9px 0;border-top:1px solid var(--line);align-items:end}
+.intent-logic-editor .intent-rule-row:first-of-type{border-top:0}
+.intent-logic-editor .intent-rule-row label,.intent-logic-editor>label{display:grid;gap:5px;min-width:0;margin:7px 0}
+.intent-logic-editor label span{font-weight:600;font-size:.81rem;color:var(--muted)}
+.intent-card input[type="number"]{min-height:38px;width:100%;min-width:0;padding:10px 12px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--ink);font:inherit}
+.intent-card .intent-helper-nav{font-size:.86rem;line-height:1.5}
+.intent-shell .intent-helper-nav a{text-decoration:underline;text-underline-offset:3px}
+@media(max-width:620px){.intent-logic-editor .intent-rule-row{grid-template-columns:minmax(0,1fr)}}
