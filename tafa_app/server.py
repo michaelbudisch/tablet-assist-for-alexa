@@ -411,7 +411,7 @@ def startup():
         LOG.error("Automatic HA setup unavailable: %s",type(exc).__name__)
         save_state("needs_attention",str(exc)[:150])
 
-def display(message="",lang="de",default_tab="overview",review=None):
+def display(message="",lang="de",default_tab="overview",review=None,audit=None):
     en=lang=="en"
     t=lambda de,eng:eng if en else de
     state=status(CONFIG)
@@ -561,7 +561,7 @@ def display(message="",lang="de",default_tab="overview",review=None):
     active_modules = active_dashboard_modules(TOKEN)
     features_panel = (render_feature_center(saved_options,lang,CSRF,entities,can_read,active_modules)
                       + render_announcement_rooms(saved_options,lang,CSRF,entities,discover_notify_services(TOKEN)))
-    intents_panel = render_sensor_intents(TOKEN,lang,CSRF,entities)
+    intents_panel = render_sensor_intents(TOKEN,lang,CSRF,entities,audit=audit)
     return render_dashboard(
         pipeline=pipeline,
         lang=lang, version=APP_VERSION, default_tab=default_tab,
@@ -697,6 +697,7 @@ class Handler(BaseHTTPRequestHandler):
         tab=fields.get("tab",["maintenance"])[0]
         if tab not in ("overview","connections","setup","features","intents","diagnostics","devices","maintenance","voice"):
             tab="maintenance"
+        audit_data = None
         try:
             action=fields.get("action",["backend"])[0]
             if action=="voice_devices":
@@ -883,6 +884,12 @@ class Handler(BaseHTTPRequestHandler):
             elif action=="device_delete":
                 msg=remove_device(fields)
                 tab="devices"
+            elif action == "intent_audit":
+                if set(fields) - {"csrf", "lang", "tab", "action"}:
+                    raise ValueError("Ungültige Legacy-Prüfung.")
+                audit_data = sensor_intent_command(TOKEN, "audit_legacy")
+                tab = "intents"
+                msg = "Legacy-Prüfung abgeschlossen (nur lesend). / Legacy audit completed (read-only)."
             elif action == "intent_preview":
                 if (set(fields) != {"csrf","lang","tab","action","pattern","phrase"}
                         or any(len(item) != 1 for item in fields.values())):
@@ -986,7 +993,7 @@ class Handler(BaseHTTPRequestHandler):
                      else "Existing TAFA files preserved. / Bestehende Dateien bleiben unverändert.")
             else:
                 return self.send_error(400)
-            self.respond(display(msg,lang=lang,default_tab=tab))
+            self.respond(display(msg,lang=lang,default_tab=tab,audit=audit_data))
         except (OSError,ValueError,RuntimeError,SyntaxError) as exc:
             reason=(str(exc)[:180] if isinstance(exc,ValueError) or action in ("manifest_preview","manifest_apply") else type(exc).__name__)
             self.respond(display("TAFA configuration: "+reason,lang=lang,default_tab=tab),400)
