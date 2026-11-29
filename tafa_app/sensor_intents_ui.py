@@ -104,9 +104,11 @@ def render_panel(token, lang, csrf, entities, audit=None):
     t = lambda de, eng: eng if en else de
     esc = lambda value: html.escape(str(value if value is not None else ""), quote=True)
 
+    quality = {}
     try:
         data = command(token, "list")
         entries = data.get("items", [])
+        quality = data.get("quality", {}) if isinstance(data.get("quality"), dict) else {}
         if not isinstance(entries, list):
             raise RuntimeError("TAFA-Intent-Liste ungültig.")
         status = ""
@@ -317,6 +319,13 @@ def render_panel(token, lang, csrf, entities, audit=None):
             if periods else t("Keine Quelle", "No source")
         )
         tag = t("Aktiv", "Active") if enabled else t("Pausiert", "Paused")
+        state_quality = (quality.get(identifier) or {}).get("status", "unknown")
+        qnames = {"available": t("Messwerte verfügbar", "Sources available"),
+                  "unavailable": t("Sensor nicht verfügbar", "Source unavailable"),
+                  "stale": t("Messwert veraltet", "Reading stale"),
+                  "missing": t("Quelle fehlt", "Source missing"),
+                  "unknown": t("Daten ungeprüft", "Unchecked")}
+        quality_label = qnames.get(state_quality, qnames["unknown"])
         summary = (
             '<span class="intent-entry-glyph" aria-hidden="true">◈</span>'
             '<span class="intent-entry-copy">'
@@ -324,6 +333,7 @@ def render_panel(token, lang, csrf, entities, audit=None):
             '</span>'
             '<span class="intent-entry-meta">'
             f'<span class="intent-phrase-chip">{len(phrases)} {t("Befehle", "phrases")}</span>'
+            f'<span class="intent-config-chip" title="{esc(t("Recorder-Statistik hier nicht geprüft", "Recorder statistics not checked here"))}">{esc(quality_label)}</span>'
             f'<span class="intent-state {"is-active" if enabled else "is-paused"}">'
             f'{"● " if enabled else "○ "}{tag}</span>'
             '</span><span class="intent-entry-chevron" aria-hidden="true"></span>'

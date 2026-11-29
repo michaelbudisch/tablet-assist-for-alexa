@@ -77,9 +77,11 @@ Stand: 29. November 2026. Der Entwicklungsbranch dieses Plans ist
   Direkte Legacy-Skripte sind noch nicht abgedeckt.
 - Noch offen: echte Zustellquittungen der Alexa-Geräte und explizite
   Testsendung pro Hinweisart
-- Für Sensoren mindestens `verfügbar`, `unavailable/unknown` und
-  `veraltet` getrennt darstellen; Statistikfehler nur dann ausweisen,
-  wenn Recorder/Statistikdiagnose sie tatsächlich belegt
+- Eigene Sensor-Intents unterscheiden nun die Quellzustände `verfügbar`,
+  `unavailable/unknown`, `fehlt` und `veraltet` im Control Center.
+- Statistikfehler bleiben ausdrücklich **ungeprüft**, solange keine
+  Recorder-/Statistikdiagnose sie belegt; PV-Templatewarnungen bleiben
+  daher nicht TAFA zugeordnet
 - PV-Templatewarnungen vorerst nicht TAFA zuschreiben
 
 ## Freigabekriterien
