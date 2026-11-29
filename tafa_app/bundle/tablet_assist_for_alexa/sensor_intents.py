@@ -328,9 +328,12 @@ class SensorIntents:
         self.index = index_rows(valid)
 
     def snapshot(self):
+        from .sensor_quality import intent_quality
         return {"items": [dict(row, phrases=list(row["phrases"]),
                                periods={k:dict(v) for k,v in row["periods"].items()})
                           for row in self.rows],
+                "quality": {row["id"]: intent_quality(row, self.hass.states.get)
+                            for row in self.rows},
                 "limit": MAX_ITEMS, "phrase_limit": MAX_PHRASES, "periods": list(PERIODS)}
 
     def preview(self, *, pattern="", phrase="", ignore_id=""):
