@@ -883,6 +883,26 @@ class Handler(BaseHTTPRequestHandler):
             elif action=="device_delete":
                 msg=remove_device(fields)
                 tab="devices"
+            elif action == "intent_preview":
+                if (set(fields) != {"csrf","lang","tab","action","pattern","phrase"}
+                        or any(len(item) != 1 for item in fields.values())):
+                    raise ValueError("Ungültige Vorschau-Eingabe.")
+                pattern, phrase = fields["pattern"][0], fields["phrase"][0]
+                if not pattern.strip() and not phrase.strip():
+                    raise ValueError("Bitte Satzmuster oder Testsatz eingeben.")
+                result = sensor_intent_command(
+                    TOKEN, "preview", entry={"pattern": pattern, "phrase": phrase})
+                examples = ", ".join(result.get("samples", [])[:12])
+                matched = result.get("match") or {}
+                msg = ("Intent-Vorschau: " + str(result.get("variant_count", 0)) +
+                       " Satzvarianten; " + str(result.get("conflict_count", 0)) +
+                       " Kollisionen mit vorhandenen Intents; " +
+                       str(result.get("built_in_count", 0)) +
+                       " Überschneidungen mit TAFA-Leserouter. " +
+                       ("Beispiele: " + examples + ". " if examples else "") +
+                       ("Testsatz: " + str(matched.get("name") or
+                       result.get("classifier") or "keine Zuordnung") + ". " if phrase else ""))
+                tab = "intents"
             elif action in ("intent_save", "intent_delete", "intent_toggle"):
                 operation, identifier, payload = parse_sensor_intent_form(fields)
                 sensor_intent_command(TOKEN, operation, identifier, payload)

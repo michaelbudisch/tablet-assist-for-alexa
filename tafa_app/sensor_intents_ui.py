@@ -28,7 +28,7 @@ def command(token, action, intent_id="", entry=None):
         request = {"id": 1, "type": WS_TYPE, "action": action}
         if action != "list":
             request["intent_id"] = intent_id
-        if action == "upsert":
+        if action in ("upsert", "preview"):
             request["entry"] = entry
         ws.send(json.dumps(request, ensure_ascii=False))
         for _ in range(8):
@@ -376,6 +376,31 @@ def render_panel(token, lang, csrf, entities):
         '</span><span class="intent-entry-chevron" aria-hidden="true"></span>'
         '</summary><div class="intent-create-body">' + item_form() + '</div></details>'
     )
+    preview_form = (
+        '<section class="work-card"><h3>' +
+        t("Satzmuster prüfen (nur Vorschau)", "Check a phrase pattern (preview only)") +
+        '</h3><p class="subtle">' +
+        t("Zeigt bis zu 32 Varianten und meldet Kollisionen mit aktiven Intents und "
+          "dem eingebauten TAFA-Leserouter. Führt keine Sprach- oder Schaltaktion aus.",
+          "Shows up to 32 variants and conflicts with active intents and "
+          "built-in TAFA read-only routing. Never executes voice or device actions.") +
+        '</p><form action="./" method="post" class="tafa-intent-form">' +
+        '<input type="hidden" name="csrf" value="' + esc(csrf) + '">' +
+        '<input type="hidden" name="lang" value="' + esc(lang) + '">' +
+        '<input type="hidden" name="tab" value="intents">' +
+        '<input type="hidden" name="action" value="intent_preview">' +
+        '<label class="intent-field"><span>' +
+        t("Satzmuster (A|B), [optional]", "Phrase pattern (A|B), [optional]") +
+        '</span><input name="pattern" maxlength="140" autocomplete="off" ' +
+        'placeholder="(wie hoch ist|zeige) [mir] die Solarleistung"></label>' +
+        '<label class="intent-field"><span>' +
+        t("Optional: einzelnen Testsatz prüfen", "Optional: test an exact utterance") +
+        '</span><input name="phrase" maxlength="140" autocomplete="off" ' +
+        'placeholder="Wie warm ist der Rücklauf?"></label>' +
+        '<button type="submit" class="btn btn-primary">' +
+        t("Vorschau prüfen", "Inspect preview") +
+        '</button></form></section>'
+    )
     toolbar = (
         '<div class="intent-toolbar">'
         '<div class="intent-list-heading">'
@@ -400,7 +425,7 @@ def render_panel(token, lang, csrf, entities):
     )
     return (
         '<div class="intent-shell">' + intro + status + datalist + create +
-        toolbar + '<div class="intent-entry-grid" id="intent-entry-grid">'
+        preview_form + toolbar + '<div class="intent-entry-grid" id="intent-entry-grid">'
         + ''.join(item_form(row) for row in entries)
         + '</div>' + empty + helper + '</div>'
     )

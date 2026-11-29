@@ -239,6 +239,29 @@ class CustomSensorIntents(unittest.IsolatedAsyncioTestCase):
         await self.manager.edit("delete", identifier)
         self.assertIsNone(self.manager.match("Zeig mir die Heizraumtemperatur"))
 
+    async def test_intent_preview_expands_detects_conflicts_without_mutation(self):
+        await self.manager.load()
+        base = dict(name="Heizraum", entity_id=self.entity,
+                    phrases=["Wie warm ist der Heizraum?"],
+                    response="{wert} {einheit}", enabled=True, infobox=True)
+        saved = await self.manager.edit("upsert", data=base)
+        before = self.manager.snapshot()
+        preview = self.manager.preview(
+            pattern="(wie warm ist|zeige) [bitte] der Heizraum?",
+            phrase="Wie warm ist der Heizraum?")
+        self.assertGreaterEqual(preview["variant_count"], 4)
+        self.assertGreater(preview["conflict_count"], 0)
+        self.assertEqual(preview["match"]["name"], "Heizraum")
+        self.assertEqual(self.manager.snapshot(), before)
+        ignored = self.manager.preview(
+            pattern="Wie warm ist der Heizraum?", ignore_id=saved["items"][0]["id"])
+        self.assertEqual(ignored["conflict_count"], 0)
+        self.assertEqual(self.manager.preview(phrase="Schlafzimmer aus")["match"], None)
+        with self.assertRaises(ValueError):
+            self.manager.preview(pattern="(schalte|zeige) das Licht")
+        with self.assertRaises(ValueError):
+            self.manager.preview(phrase="x" * 141)
+
     async def test_conflicts_and_unsafe_commands_are_rejected(self):
         base = dict(name="Heizraum", entity_id=self.entity,
                     phrases=["Wie warm ist der Heizraum?"], response="{wert} {einheit}",
