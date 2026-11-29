@@ -6,7 +6,7 @@ from .const import DOMAIN
 
 @websocket_api.websocket_command({
     vol.Required("type"): DOMAIN + "/sensor_intents",
-    vol.Required("action"): vol.In(("list", "preview", "upsert", "delete", "toggle")),
+    vol.Required("action"): vol.In(("list", "preview", "audit_legacy", "upsert", "delete", "toggle")),
     vol.Optional("intent_id", default=""): vol.All(str, vol.Length(max=32)),
     vol.Optional("entry", default={}): dict,
 })
@@ -28,6 +28,9 @@ async def sensor_intents_command(hass, connection, msg):
             if set(options) - {"pattern", "phrase", "ignore_id"}:
                 raise ValueError("Unbekannte Vorschau-Eingabe.")
             result = manager.preview(**options)
+        elif action == "audit_legacy":
+            from .legacy_intent_audit import legacy_audit
+            result = await legacy_audit(hass, manager)
         else:
             result = await manager.edit(action, msg["intent_id"], msg["entry"])
     except (TypeError, ValueError) as exc:

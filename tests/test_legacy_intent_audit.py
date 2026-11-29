@@ -1,0 +1,43 @@
+"""Read-only migration audit tests."""
+import importlib.util
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+
+PATH=Path(__file__).resolve().parents[1]/"custom_components"/"tablet_assist_for_alexa"/"legacy_intent_audit.py"
+spec=importlib.util.spec_from_file_location("tafa_legacy_audit_test",PATH)
+mod=importlib.util.module_from_spec(spec)
+spec.loader.exec_module(mod)
+
+class LegacyAuditTests(unittest.TestCase):
+    def test_audit_does_not_migrate_or_scan_unrelated_automations(self):
+        data=[
+            {"alias":"Unrelated", "triggers":[{"trigger":"conversation","id":"preis","command":["Strompreis"]}]},
+            {"alias":"TAFA Legacy","id":"legacy-1","triggers":[
+                {"trigger":"conversation","id":"preis","command":["Strompreis","Was kostet Strom"]},
+                {"trigger":"conversation","id":"solar","command":["Solarleistung jetzt"]},
+            ]},
+        ]
+        manager=SimpleNamespace(index={"strompreis":(object(),None)})
+        result=mod.analyse_legacy(data,manager,lambda s:(s.casefold(),),
+                                  lambda s:"preis" if "strom" in s else "solar")
+        self.assertEqual(result["total"],2)
+        self.assertEqual(result["automations"],1)
+        self.assertEqual(result["groups"][0]["custom_patterns"],1)
+        self.assertEqual(result["groups"][0]["builtin_candidates"],2)
+        self.assertEqual(result["groups"][0]["status"],"partial")
+        self.assertEqual(result["scope"],"read_only")
+        self.assertEqual(result["deletions"],0)
+
+    def test_unsupported_patterns_are_recorded(self):
+        data=[{"alias":"TAFA Legacy","triggers":[
+            {"trigger":"conversation","id":"x","command":["(unclosed","okay"]}]}]
+        def expand(s):
+            if "(" in s:raise ValueError("invalid")
+            return (s,)
+        result=mod.analyse_legacy(data,SimpleNamespace(index={}),expand,lambda s:None)
+        self.assertEqual(result["groups"][0]["unsupported"],1)
+        self.assertEqual(result["groups"][0]["status"],"pending")
+
+if __name__=="__main__":
+    unittest.main()
