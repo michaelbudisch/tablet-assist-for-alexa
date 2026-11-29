@@ -116,9 +116,9 @@ dashboard infoboxes. Ambient mode maintains its independent glass/sphere
 appearance. The dashboard host loads `dashboard/index.js` and calls
 `applyDashboardInfoboxTheme` before displaying a renderer.
 
-Frontend build: **0.5.23**. No backend version change required for this
-presentation-only refactor; TAFA app **0.4.78** and HA integration
-**0.5.12** retain their existing interfaces.
+Private dashboard waste renderer revision: **0.5.30**. This is a
+frontend-only update; existing TAFA integration and Android app interfaces
+remain compatible.
 
 ## Waste collection (two independent renderers)
 
@@ -129,3 +129,20 @@ never a hardcoded household sensor. Add questions and phrasings in the
 user's own Home Assistant conversation automation, and use the
 `tablet_assist_for_alexa.waste_collection_read` service for accurate
 read-only answers.
+
+
+### Illustrated wheelie bins (0.5.30)
+
+The new `infoboxes/waste-shared.js` module provides the same colour-coded
+SVG bin drawing and date parsing to both independent waste renderers.
+Each renderer displays **four bins** (residual, organic, paper and
+recycling) in a **single horizontal swipeable row** on portrait tablets,
+plus a large **next collection** panel. When two bins are due on the
+same earliest date, **both** are highlighted. Reduced-motion settings
+are respected by the Ambient entrance animations.
+
+Dates are not invented. The renderer uses only approved `sources` keys
+(`restmuell`, `bioabfall`, `papier`, `wertstoff`) and future ISO-date
+attributes found on the matching Home Assistant sensors. Missing or
+unavailable sensor data shows "No date" instead of a guess. No backend
+services, automations or household-specific entity IDs are changed.
