@@ -256,6 +256,66 @@ class CustomSensorIntents(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(self.manager.rows),1)
 
 
+    async def test_sentence_alternatives_and_optional_words(self):
+        await self.manager.load()
+        pattern="(zeige|nenne) [mir] [bitte] (PV Leistung|Solarleistung) [gerade|aktuell]"
+        row=dict(name="Solarleistung",entity_id=self.entity,
+                 phrases=[pattern],response="Solar: {wert} {einheit}.",
+                 enabled=True,infobox=True)
+        saved=await self.manager.edit("upsert",data=row)
+        self.assertEqual(saved["items"][0]["phrases"],[pattern])
+        variants=custom_intents.expand_sentence_pattern(pattern)
+        self.assertGreaterEqual(len(variants),30)
+        for phrase in (
+            "zeige PV Leistung",
+            "zeige mir die Solarleistung gerade",  # 'die' is not part of this pattern
+            "nenne mir bitte Solarleistung aktuell",
+            "nenne Solarleistung",
+            "zeige mir PV Leistung aktuell",
+        ):
+            if phrase=="zeige mir die Solarleistung gerade":
+                self.assertIsNone(self.manager.match(phrase))
+            else:
+                self.assertIsNotNone(self.manager.match(phrase),phrase)
+        self.assertIsNone(self.manager.match("Schalte die Solaranlagen ein"))
+        with self.assertRaises(ValueError):
+            await self.manager.edit("upsert",data={
+                **row,"name":"Kollision","phrases":["Nenne Solarleistung"]})
+        for invalid in (
+            "(zeige|schalte) mir Solarleistung",
+            "((zeige|nenne)) Solarleistung",
+            "[zeige Solarleistung",
+            "(zeige|nenne Solarleistung",
+            "zeige|nenne Solarleistung",
+            "zeige [mir|] Solarleistung",
+            "zeige " + " ".join(["[mir|bitte]"]*8) + " Solarleistung",
+        ):
+            with self.subTest(invalid=invalid),self.assertRaises(ValueError):
+                custom_intents.expand_sentence_pattern(invalid)
+
+    async def test_period_slot_inside_alternative_pattern(self):
+        await self.manager.load()
+        self.hass.states["sensor.pump_day"]=NS(
+            state="2.1",attributes={"unit_of_measurement":"kWh"})
+        self.hass.states["sensor.pump_month"]=NS(
+            state="17.2",attributes={"unit_of_measurement":"kWh"})
+        pattern="(wie viel|wie wenig) Strom hat die Wärmepumpe {zeitraum} [bisher] verbraucht"
+        row=dict(name="Wärmepumpe",entity_id="",
+                 periods={
+                    "heute":{"entity_id":"sensor.pump_day","secondary_entity_id":""},
+                    "monat":{"entity_id":"sensor.pump_month","secondary_entity_id":""}},
+                 phrases=[pattern],response="{zeitraum}: {wert} {einheit}",
+                 enabled=True,infobox=False)
+        await self.manager.edit("upsert",data=row)
+        for phrase,expect in (
+            ("wie viel Strom hat die Wärmepumpe heute verbraucht","heute: 2,1 kWh"),
+            ("wie wenig Strom hat die Wärmepumpe diesen Monat bisher verbraucht","diesen Monat: 17,2 kWh"),
+        ):
+            match=self.manager.match(phrase)
+            self.assertIsNotNone(match,phrase)
+            self.assertEqual(await self.manager.answer(match,CTX,phrase),expect)
+
+
     async def test_helper_state_rules_and_other_readable_domains(self):
         self.hass.states["sensor.pump_status"] = NS(
             state="Boost", attributes={}, name="Pump Status")
