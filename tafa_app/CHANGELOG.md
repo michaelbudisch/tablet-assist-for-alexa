@@ -1,3 +1,11 @@
+## 0.4.87
+
+- **HA helper-first intent editor**: custom voice requests can select existing read-only Home Assistant sensor and helper entities (binary sensors, input numbers/selects/booleans, counters and read-only numbers/selects). A navigation link opens Home Assistant's helper management.
+- Optional **exact state-based responses** (on/off/Boost/Standby), **unavailable text** and **maximum data age** with a stale-reading warning. Normalized voice aliases, period-specific mappings and multi-value replies remain compatible with existing saved intents.
+- Data processing stays in Home Assistant template/history/statistics/utility helpers; TAFA only reads result states with HA user permissions. No arbitrary Python/Jinja/regex, no hidden script executions or mutation from a sensor query.
+- The standard dashboard and ambient infoboxes now also accept read-only helper entities.
+- HA Integration **0.5.21**; one Home Assistant Core restart after updating the App is needed to load the Python additions. Future intent edits apply immediately.
+
 ## 0.4.86
 
 - **Period-aware custom sensor intents**: a single `{zeitraum}` phrase covers common German variants for today, this week, this month and this year. Up to two explicitly selected HA sensors per period allow consumption + cost in one spoken response and primary/secondary infobox.
