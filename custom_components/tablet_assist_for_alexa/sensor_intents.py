@@ -8,6 +8,7 @@ Data is stored independently of built-in TAFA intents and App options.
 import asyncio
 import math
 import re
+from datetime import datetime, timezone
 from uuid import uuid4
 
 from homeassistant.auth.permissions.const import POLICY_READ
@@ -19,7 +20,7 @@ from .local_intents import normalize
 MAX_ITEMS = 40
 MAX_PHRASES = 12
 DEFAULT_RESPONSE = "{name}: {wert} {einheit}."
-ENTITY = re.compile(r"^sensor\.[a-z0-9_]+$")
+ENTITY = re.compile(r"^(?:sensor|binary_sensor|input_number|input_boolean|input_select|counter|number|select)\.[a-z0-9_]+$")
 VALID_ID = re.compile(r"^[0-9a-f]{32}$")
 PERIODS = ("heute", "woche", "monat", "jahr")
 PERIOD_LABELS = {
@@ -39,8 +40,8 @@ PERIOD_SYNONYMS = {
              "im laufenden jahr", "im aktuellen jahr", "dieses jahr bisher"),
 }
 ALLOWED_TOKENS = frozenset(("wert", "einheit", "name", "wert2", "einheit2",
-                            "name2", "zeitraum"))
-TOKEN = re.compile(r"\{(wert2|einheit2|name2|wert|einheit|name|zeitraum)\}")
+                            "name2", "zeitraum", "status"))
+TOKEN = re.compile(r"\{(wert2|einheit2|name2|wert|einheit|name|zeitraum|status)\}")
 SLOT = "{zeitraum}"
 UNSAFE = re.compile(
     r"\b(?:nicht|kein\w*|schalt\w*|einschalt\w*|ausschalt\w*|"
@@ -96,6 +97,34 @@ def validate_entity(raw, optional=False):
     return raw
 
 
+def validate_answer(text, *, allow_empty=False):
+    if not isinstance(text, str) or len(text) > 320 or ("\n" in text or "\r" in text):
+        raise ValueError("Antwortvorlage darf höchstens 320 Zeichen ohne Zeilenumbruch haben.")
+    if not text and allow_empty:
+        return ""
+    if not text or "{" in TOKEN.sub("", text) or "}" in TOKEN.sub("", text):
+        raise ValueError("Nur feste TAFA-Platzhalter sind erlaubt (kein Jinja oder Python).")
+    return text
+
+def validate_rules(value):
+    if not isinstance(value, list) or len(value) > 4:
+        raise ValueError("Maximal vier Zustandsregeln sind erlaubt.")
+    items, used = [], set()
+    for item in value:
+        if not isinstance(item, dict) or set(item) - {"state", "response"}:
+            raise ValueError("Zustandsregel hat ungültige Felder.")
+        state = item.get("state", "")
+        if not isinstance(state, str) or not 1 <= len(state) <= 48 or state.strip() != state:
+            raise ValueError("Zustandsregel benötigt einen gültigen Status.")
+        if any(c in state for c in ("{", "}", "\n", "\r", "|")):
+            raise ValueError("Ungültiger Zustandswert.")
+        key = state.casefold()
+        if key in used or key in ("unknown", "unavailable", "none"):
+            raise ValueError("Doppelte oder reservierte Zustandsregel.")
+        used.add(key)
+        items.append({"state": state, "response": validate_answer(item.get("response", ""))})
+    return items
+
 def validate_row(value):
     if not isinstance(value, dict):
         raise ValueError("Ungültiger Sensor-Intent.")
@@ -131,12 +160,14 @@ def validate_row(value):
         raise ValueError("Doppelte Sprachvarianten sind nicht erlaubt.")
     if any(SLOT in x for x in cleaned) and not clean_periods:
         raise ValueError("Für {zeitraum} muss mindestens ein Zeitraum konfiguriert sein.")
-    if (not isinstance(template, str) or not 1 <= len(template) <= 320
-            or "\n" in template or "\r" in template
-            or "{" in TOKEN.sub("", template)
-            or "}" in TOKEN.sub("", template)):
-        raise ValueError("Nur {wert}, {einheit}, {name}, {wert2}, {einheit2}, {name2}, {zeitraum} erlaubt.")
-    if any(token in template for token in ("{wert2}", "{einheit2}", "{name2}")):
+    template = validate_answer(template)
+    rules = validate_rules(value.get("state_rules", []))
+    unavailable = validate_answer(value.get("unavailable_response", ""), allow_empty=True)
+    stale_response = validate_answer(value.get("stale_response", ""), allow_empty=True)
+    freshness = value.get("stale_after_minutes", 0)
+    if not isinstance(freshness, int) or isinstance(freshness, bool) or not 0 <= freshness <= 1440:
+        raise ValueError("Messwert-Aktualität muss 0 bis 1440 Minuten betragen.")
+    if any(token in reply for reply in ([template, unavailable, stale_response] + [rule["response"] for rule in rules]) for token in ("{wert2}", "{einheit2}", "{name2}")):
         pairs = ([{"entity_id": primary, "secondary_entity_id": secondary}] if primary else [])
         pairs += list(clean_periods.values())
         if not all(pair["secondary_entity_id"] for pair in pairs):
@@ -146,6 +177,8 @@ def validate_row(value):
     return {
         "name": name.strip(), "entity_id": primary, "secondary_entity_id": secondary,
         "periods": clean_periods, "phrases": cleaned, "response": template,
+        "state_rules": rules, "unavailable_response": unavailable,
+        "stale_after_minutes": freshness, "stale_response": stale_response,
         "enabled": value.get("enabled", True), "infobox": value.get("infobox", True),
     }
 
@@ -204,8 +237,11 @@ def render_response(row, states, period=None):
     secondary = states[1] if len(states) > 1 else None
     if len(states) > 1 and not valid_state(secondary):
         return row["name"] + ": Der zweite Sensor ist momentan nicht verfügbar."
+    response = next((rule["response"] for rule in row.get("state_rules", [])
+                     if rule["state"].casefold() == str(states[0].state).casefold()), row["response"])
     fields = {
         "name": row["name"],
+        "status": str(states[0].state)[:100],
         "zeitraum": PERIOD_LABELS.get(period, "aktuell"),
         "wert": display_value(states[0]),
         "einheit": str(states[0].attributes.get("unit_of_measurement") or "")[:24],
@@ -213,7 +249,7 @@ def render_response(row, states, period=None):
         "einheit2": str(secondary.attributes.get("unit_of_measurement") or "")[:24] if secondary else "",
         "name2": str(secondary.name)[:80] if secondary else "",
     }
-    return TOKEN.sub(lambda match: fields[match.group(1)], row["response"]).strip()[:700]
+    return TOKEN.sub(lambda match: fields[match.group(1)], response).strip()[:700]
 
 
 class SensorIntents:
@@ -279,6 +315,18 @@ class SensorIntents:
                                for entity in ids):
                 return row["name"] + ": Zugriff auf die Sensoren nicht erlaubt."
         states = [self.hass.states.get(entity) for entity in ids]
+        if any(not valid_state(state) for state in states):
+            return row.get("unavailable_response") or (row["name"] + ": Der Sensor ist momentan nicht verfügbar.")
+        freshness = row.get("stale_after_minutes", 0)
+        if freshness:
+            state_time = getattr(states[0], "last_updated", None)
+            try:
+                is_stale = (state_time is None or
+                            (datetime.now(timezone.utc) - state_time).total_seconds() > freshness * 60)
+            except (TypeError, ValueError):
+                is_stale = True
+            if is_stale:
+                return row.get("stale_response") or (row["name"] + ": Der Messwert ist nicht mehr aktuell.")
         return render_response(row, states, period)
 
     async def edit(self, action, identifier="", data=None):
