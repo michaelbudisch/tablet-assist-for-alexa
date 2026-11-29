@@ -121,7 +121,7 @@ function addCaption(root,text){root.append(node("div","tafa-details-caption",tex
 
 export function mountStandard(root,card,data,onClose,options={}){
   const style=node("style");style.textContent=STYLE;root.append(style);
-  const title=String(data.title||data.topic||"TAFA Antwort").slice(0,120);
+  const title=String(data.title||data.primary_label||data.topic||"TAFA Antwort").slice(0,120);
   const message=String(data.message??data.reply??data.answer??"").slice(0,2500);
   const info=options.revealElement;
   const header=node("div","hz-ambient-info-head");
@@ -145,7 +145,7 @@ export function mountStandard(root,card,data,onClose,options={}){
     const hero=node("section","tafa-primary-reading");
     const label=node("div","tafa-primary-label");
     const glyph=node("ha-icon");glyph.setAttribute("icon",definition?.[1]||"mdi:gauge");
-    label.append(glyph,node("span",null,definition?.[0]||String(key).replace(/_/g," ")));
+    label.append(glyph,node("span",null,data.primary_label||definition?.[0]||String(key).replace(/_/g," ")));
     const valueLine=node("div","tafa-primary-value-line");
     const text=displayValue(state,fmt),unit=available(state)?String(state.attributes?.unit_of_measurement||"").trim():"";
     if(unit&&text.endsWith(" "+unit)){
