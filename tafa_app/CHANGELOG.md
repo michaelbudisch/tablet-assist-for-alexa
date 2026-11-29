@@ -1,3 +1,11 @@
+## 0.4.85
+
+- New **Sprachbefehle & Intents** tab in TAFA Control Center: create, edit, enable/disable or delete custom read-only sensor queries. Choose an existing Home Assistant sensor, enter up to 12 exact voice variants, customize spoken text with {wert}, {einheit} and {name}, and optionally display the standard sensor infobox.
+- All user-created entries are stored in Home Assistant's separate sensor-intent Store, validated by an admin-only TAFA WebSocket API and applied immediately. No new YAML automation, Python edit or Home Assistant restart is needed to add or change an entry.
+- Custom matches are checked before legacy sentence triggers and the native intent/LLM fallback; per-user Home Assistant read permissions are retained. Duplicate phrases, mutations and executable templates are rejected.
+- Existing system intents, dynamic data sources, speech routing, private dashboards and existing automations are preserved.
+- Integration **0.5.19**. Core restart is required only once to load this new integration feature after the App update.
+
 ## 0.4.84
 
 - Native TAFA read-only intent recognition now handles "Wirkleistung", "Netzleistung" and common household watt/power questions directly through the configured `netz` source, without an LLM fallback.
