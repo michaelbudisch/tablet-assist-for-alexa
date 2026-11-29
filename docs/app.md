@@ -44,17 +44,20 @@ Die bisherigen internen Formate sources_json und rooms_json bleiben aus Kompatib
 
 ## Sprachbefehle & Intents – eigene Sensorfragen
 
-Im **TAFA Control Center → Sprachbefehle & Intents** lassen sich neue,
-**nur lesende** Home-Assistant-Sensorabfragen erstellen, ändern,
-deaktivieren und löschen. Dafür ist **keine neue Automation** und nach der
-einmaligen Installation von Integration 0.5.19 **kein Core-Neustart** nötig.
+Im **TAFA Control Center → Sprachbefehle & Intents** stehen vorhandene Intents
+in einer **durchsuchbaren Übersicht**. Über **+ Neuen Sprachbefehl anlegen**
+öffnet sich ein geführter Editor mit den Schritten Sprachbefehl,
+Datenquelle und Antwort. Bestehende Intents werden durch Aufklappen ihres
+Eintrags bearbeitet. Optionen wie Zeiträume und Zustandsregeln sind
+standardmäßig eingeklappt. Erstellung und Änderungen erfordern **keine neue
+Automation und keinen Home-Assistant-Neustart**.
 
-1. **Neuen Sensor-Intent erstellen:** Bezeichnung wählen, eine vorhandene
-   `sensor.*`-Entität auswählen und eigene Sprachvarianten eintragen
+1. **Neuen Sensor-Intent erstellen:** Bezeichnung wählen, einen vorhandenen
+   lesbaren HA-Sensor oder Helfer auswählen und eigene Sprachvarianten eintragen
    (eine pro Zeile, maximal zwölf; die Zuordnung ist unabhängig von
    den festen System-Datenquellen).
-2. Die **Sprachantwort** enthält nur die Textplatzhalter `{name}`,
-   `{wert}` und `{einheit}`, etwa
+2. Die **Sprachantwort** verwendet ausschließlich sichere Textplatzhalter
+   wie `{name}`, `{wert}`, `{einheit}`, `{status}`, `{wert2}` und `{zeitraum}`, etwa
    `Im Heizraum sind es {wert} {einheit}.`.
 3. **Sensor-Infobox anzeigen** aktivieren, wenn neben der Sprachantwort
    die allgemeine TAFA-Sensor-Infobox mit großem Hauptwert erscheinen soll.
