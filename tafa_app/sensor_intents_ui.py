@@ -98,7 +98,7 @@ def parse_form(fields):
     }
 
 
-def render_panel(token, lang, csrf, entities):
+def render_panel(token, lang, csrf, entities, audit=None):
     """Compact progressive editor; read-only HA bindings and schema stay unchanged."""
     en = lang == "en"
     t = lambda de, eng: eng if en else de
@@ -401,6 +401,42 @@ def render_panel(token, lang, csrf, entities):
         t("Vorschau prüfen", "Inspect preview") +
         '</button></form></section>'
     )
+
+    legacy = (
+        '<section class="work-card"><h3>' +
+        t("Legacy-Sprachgruppen prüfen", "Audit legacy voice groups") +
+        '</h3><p class="subtle">' +
+        t("Nur lesende Analyse der HA-Satztrigger. Keine Befehle oder "
+          "Automationen werden geändert.", "Read-only HA sentence audit. "
+          "No commands or automations are changed.") +
+        '</p><form action="./" method="post">' +
+        '<input type="hidden" name="csrf" value="' + esc(csrf) + '">' +
+        '<input type="hidden" name="lang" value="' + esc(lang) + '">' +
+        '<input type="hidden" name="tab" value="intents">' +
+        '<button class="btn btn-primary" type="submit" name="action" value="intent_audit">' +
+        t("Legacy-Gruppen analysieren", "Analyse legacy groups") +
+        '</button></form>'
+    )
+    if isinstance(audit, dict) and isinstance(audit.get("groups"), list):
+        groups = audit["groups"][:80]
+        legacy += '<p class="subtle">' + esc(len(groups)) + t(
+            " Gruppen gefunden, nur gelesen.", " groups found, read only.") + '</p>'
+        for group in groups:
+            if not isinstance(group, dict):
+                continue
+            label = str(group.get("id") or "Unbenannt")
+            matching = str(group.get("custom_patterns", 0)) + "/" + str(group.get("patterns", 0))
+            builtins = str(group.get("builtin_candidates", 0))
+            examples = ", ".join(str(s) for s in group.get("samples", [])[:3])
+            legacy += (
+                '<details class="work-card"><summary>' + esc(label) +
+                ' · ' + esc(matching) + t(" eigene Muster", " custom patterns") +
+                '</summary><p class="subtle">' + esc(group.get("automation")) +
+                ' · ' + esc(builtins) + t(
+                    " mögliche TAFA-Leserouter-Treffer", " possible TAFA read-only matches") +
+                '</p><p class="subtle">' + esc(examples) + '</p></details>'
+            )
+    legacy += '</section>'
     toolbar = (
         '<div class="intent-toolbar">'
         '<div class="intent-list-heading">'
@@ -425,7 +461,7 @@ def render_panel(token, lang, csrf, entities):
     )
     return (
         '<div class="intent-shell">' + intro + status + datalist + create +
-        preview_form + toolbar + '<div class="intent-entry-grid" id="intent-entry-grid">'
+        preview_form + legacy + toolbar + '<div class="intent-entry-grid" id="intent-entry-grid">'
         + ''.join(item_form(row) for row in entries)
         + '</div>' + empty + helper + '</div>'
     )
