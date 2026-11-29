@@ -99,192 +99,308 @@ def parse_form(fields):
 
 
 def render_panel(token, lang, csrf, entities):
+    """Compact progressive editor; read-only HA bindings and schema stay unchanged."""
     en = lang == "en"
     t = lambda de, eng: eng if en else de
-    esc = lambda v: html.escape(str(v if v is not None else ""), quote=True)
+    esc = lambda value: html.escape(str(value if value is not None else ""), quote=True)
+
     try:
         data = command(token, "list")
         entries = data.get("items", [])
         if not isinstance(entries, list):
-            raise RuntimeError("Invalid TAFA sensor intent inventory")
+            raise RuntimeError("TAFA-Intent-Liste ungültig.")
         status = ""
+        ready = True
     except (OSError, RuntimeError, ValueError, TimeoutError) as exc:
-        entries = []
-        status = ('<p class="intent-warning" role="status">' +
-                  esc(t("Intent-Verwaltung momentan nicht erreichbar. " +
-                        "TAFA-Integration prüfen. ", "Intent service unavailable. Check TAFA backend. ")) +
-                  esc(str(exc)[:120]) + '</p>')
-    sensors = sorted((x for x in entities if x["id"].split(".",1)[0] in READABLE_DOMAINS),
-                     key=lambda x: (x["name"].casefold(), x["id"]))[:1400]
-    choices = ''.join(
-        f'<option value="{esc(x["id"])}" label="{esc(x["name"])} · {esc(x["unit"])}"></option>'
-        for x in sensors
+        entries, ready = [], False
+        status = (
+            '<p class="intent-warning" role="alert">'
+            + esc(t("Intent-Verwaltung nicht erreichbar – TAFA-Integration prüfen. ",
+                    "Intent service unavailable – check the TAFA integration. "))
+            + esc(str(exc)[:120]) + '</p>'
+        )
+
+    sensors = sorted(
+        (item for item in entities
+         if item.get("id", "").split(".", 1)[0] in READABLE_DOMAINS),
+        key=lambda item: (item.get("name", "").casefold(), item["id"])
+    )[:1400]
+    datalist = (
+        '<datalist id="tafa-intent-sensor-options">'
+        + ''.join(
+            f'<option value="{esc(item["id"])}" label="{esc(item.get("name", ""))} · {esc(item.get("unit", ""))}"></option>'
+            for item in sensors
+        ) + '</datalist>'
     )
-    datalist = f'<datalist id="tafa-intent-sensor-options">{choices}</datalist>'
+
+    def sensor_field(field, title, value=""):
+        return (
+            '<label class="intent-field">'
+            f'<span>{esc(title)}</span>'
+            f'<input type="text" name="{esc(field)}" list="tafa-intent-sensor-options" '
+            'pattern="(sensor|binary_sensor|input_number|input_boolean|input_select|counter|number|select)\\.[a-z0-9_]+" '
+            f'maxlength="150" value="{esc(value)}" placeholder="sensor.…" autocomplete="off">'
+            '</label>'
+        )
 
     def item_form(row=None):
         row = row or {}
-        ident = row.get("id", "")
-        is_edit = bool(ident)
-        name = row.get("name", "")
-        entity = row.get("entity_id", "")
-        secondary = row.get("secondary_entity_id", "")
-        periods = row.get("periods") or {}
+        identifier = row.get("id", "")
+        editing = bool(identifier)
+        title = row.get("name", "")
         phrases = row.get("phrases") or []
-        response = row.get("response", "{name}: {wert} {einheit}.")
+        current = row.get("entity_id") or ""
+        extra = row.get("secondary_entity_id") or ""
+        periods = row.get("periods") or {}
+        rules = row.get("state_rules") or []
         enabled = row.get("enabled", True)
         infobox = row.get("infobox", True)
-        rules = row.get("state_rules") or []
+        response = row.get("response", "{name}: {wert} {einheit}.")
         unavailable = row.get("unavailable_response") or ""
-        stale_minutes = row.get("stale_after_minutes") or 0
-        stale_message = row.get("stale_response") or ""
-        title = name if is_edit else t("Neuen Sensor-Intent erstellen", "Create a sensor intent")
-        def sensor_field(field, label, value="",required=False):
-            return (f'<label><span>{esc(label)}</span>'
-                f'<input name="{esc(field)}" type="text" list="tafa-intent-sensor-options" '
-                f'pattern="(sensor|binary_sensor|input_number|input_boolean|input_select|counter|number|select)\\.[a-z0-9_]+" maxlength="150" {"required" if required else ""} '
-                f'value="{esc(value)}" placeholder="sensor.…" autocomplete="off"></label>')
-        period_inputs = []
+        stale = row.get("stale_after_minutes") or 0
+        stale_response = row.get("stale_response") or ""
+
+        hidden = (
+            f'<input type="hidden" name="csrf" value="{esc(csrf)}">'
+            f'<input type="hidden" name="lang" value="{esc(lang)}">'
+            '<input type="hidden" name="tab" value="intents">'
+            '<input type="hidden" name="action" value="intent_save">'
+            f'<input type="hidden" name="intent_id" value="{esc(identifier)}">'
+        )
+
+        voice = (
+            '<section class="intent-step intent-step-voice">'
+            '<div class="intent-step-head"><span class="intent-step-number">1</span><div>'
+            f'<h4>{t("Sprachbefehl", "Voice command")}</h4>'
+            f'<p>{t("Was soll TAFA erkennen?", "What should TAFA recognize?")}</p>'
+            '</div></div>'
+            '<label class="intent-field">'
+            f'<span>{t("Bezeichnung", "Name")}</span>'
+            f'<input type="text" name="name" minlength="2" maxlength="70" required '
+            f'placeholder="{esc(t("z. B. Warmwasserverbrauch", "e.g. hot water usage"))}" value="{esc(title)}">'
+            '</label>'
+            '<label class="intent-field">'
+            f'<span>{t("Formulierungen", "Utterances")} <small>{len(phrases) if editing else "1–12"} '
+            f'{t("hinterlegt" if editing else "Varianten", "saved" if editing else "variants")}</small></span>'
+            f'<textarea name="phrases" rows="4" maxlength="1900" required '
+            f'placeholder="{esc(t("Wie viel Strom verbraucht die Wärmepumpe?", "How much electricity does the heat pump use?"))}">'
+            f'{esc(chr(10).join(phrases))}</textarea>'
+            '</label>'
+            f'<p class="intent-help">{t("Eine Formulierung pro Zeile. Für Zeiträume: {zeitraum}.", "One phrase per line. For periods use: {zeitraum}.")}</p>'
+            '</section>'
+        )
+        sources = (
+            '<section class="intent-step intent-step-sources">'
+            '<div class="intent-step-head"><span class="intent-step-number">2</span><div>'
+            f'<h4>{t("Datenquelle", "Data source")}</h4>'
+            f'<p>{t("HA-Sensor oder Helfer auswählen", "Choose HA sensor or helper")}</p>'
+            '</div></div>'
+            + sensor_field("entity_id", t("Hauptwert", "Primary value"), current)
+            + sensor_field("secondary_entity_id",
+                           t("Zweiter Wert (optional)", "Second value (optional)"), extra)
+            + '<div class="intent-inline-help">'
+            + t("Berechnungen bleiben in Home Assistant.", "Calculations remain in Home Assistant.")
+            + ' <a href="/config/helpers" target="_top" rel="noopener noreferrer">'
+            + t("Helfer verwalten", "Manage helpers")
+            + '</a></div></section>'
+        )
+        answer = (
+            '<section class="intent-step intent-step-answer">'
+            '<div class="intent-step-head"><span class="intent-step-number">3</span><div>'
+            f'<h4>{t("Sprachantwort", "Spoken answer")}</h4>'
+            f'<p>{t("So formuliert TAFA das Ergebnis", "How TAFA presents the result")}</p>'
+            '</div></div>'
+            '<label class="intent-field">'
+            f'<span>{t("Antwortvorlage", "Response template")}</span>'
+            f'<textarea name="response" rows="2" maxlength="320" required>{esc(response)}</textarea>'
+            '</label>'
+            '<p class="intent-help intent-template-help">'
+            '<code>{wert}</code><code>{einheit}</code><code>{name}</code>'
+            '<code>{wert2}</code><code>{einheit2}</code><code>{zeitraum}</code>'
+            '<code>{status}</code><code>{name2}</code></p>'
+            '</section>'
+        )
+
+        period_rows = []
         for period in PERIODS:
-            label = PERIOD_LABELS[period][int(en)]
             pair = periods.get(period) or {}
-            period_inputs.append(
+            period_rows.append(
                 '<div class="intent-period-row">'
-                f'<strong>{esc(label)}</strong>'
-                + sensor_field("period_" + period + "_entity_id",
-                      t("Verbrauch / Hauptwert","Consumption / primary value"),
-                      pair.get("entity_id",""))
-                + sensor_field("period_" + period + "_secondary_entity_id",
-                      t("Kosten / Zusatzwert (optional)","Cost / extra value (optional)"),
-                      pair.get("secondary_entity_id",""))
-                + '</div>')
-        period_editor = (
-            '<details class="intent-period-editor" ' + ('open' if periods else '') + '>'
-            f'<summary>{t("Zeiträume & kombinierte Sensoren", "Time periods & combined sensors")}</summary>'
-            '<p class="intent-hint">'+t(
-                "Pro Zeitraum bis zu zwei fertige HA-Sensorwerte zuordnen. TAFA berechnet keine Monats- oder Jahreswerte aus momentanen Wattzahlen.",
-                "Choose up to two existing HA sensors per period. TAFA does not derive monthly or yearly totals from current watts."
-            )+'</p>'
-            + ''.join(period_inputs) + '</details>'
-        )
-        rule_inputs = []
-        for n in range(4):
-            item = rules[n] if n < len(rules) else {}
-            rule_inputs.append(
-                '<div class="intent-rule-row">'
-                f'<label><span>{t("Statuswert","State value")} {n+1}</span>'
-                f'<input name="rule_{n}_state" maxlength="48" value="{esc(item.get("state",""))}" '
-                'placeholder="on / off / Boost / Standby"></label>'
-                f'<label><span>{t("Antwort bei diesem Status","Response for this state")}</span>'
-                f'<input name="rule_{n}_response" maxlength="320" value="{esc(item.get("response",""))}" '
-                f'placeholder="{esc(t("TAFA meldet: ...","TAFA reports: ..."))}"></label>'
-                '</div>'
+                f'<strong>{esc(PERIOD_LABELS[period][int(en)])}</strong>'
+                + sensor_field(f"period_{period}_entity_id",
+                               t("Hauptwert", "Primary"), pair.get("entity_id", ""))
+                + sensor_field(f"period_{period}_secondary_entity_id",
+                               t("Zusatzwert", "Secondary"), pair.get("secondary_entity_id", ""))
+                + '</div>'
             )
-        state_editor = (
-            '<details class="intent-period-editor intent-logic-editor" '
-            + ('open' if rules or unavailable or stale_minutes else '') + '>'
-            f'<summary>{t("Status- und Aktualitätsbausteine (optional)", "State and freshness rules (optional)")}</summary>'
-            '<p class="intent-hint">' +
-            t("Beispiel: Bei Status „on“ eine Störungsmeldung, bei „off“ Entwarnung. "
-              "Die Logik des gewählten HA-Helfers bleibt unverändert.",
-              "Example: on = alert; off = normal. All underlying logic remains in the Home Assistant helper.")
-            + '</p>' + ''.join(rule_inputs)
-            + f'<label><span>{t("Antwort bei nicht verfügbarem Sensor", "Unavailable sensor response")}</span>'
-              f'<input type="text" name="unavailable_response" maxlength="320" value="{esc(unavailable)}"></label>'
-            + f'<label><span>{t("Messwert maximal so alt (Minuten, 0 = aus)", "Maximum reading age (minutes, 0 = off)")}</span>'
-              f'<input type="number" name="stale_after_minutes" min="0" max="1440" value="{esc(stale_minutes)}"></label>'
-            + f'<label><span>{t("Antwort bei veraltetem Messwert", "Stale reading response")}</span>'
-              f'<input type="text" name="stale_response" maxlength="320" value="{esc(stale_message)}"></label>'
-            + '</details>'
+        period_hint = (
+            f'<span class="intent-config-chip">{len(periods)} '
+            f'{t("Zeiträume", "periods")}</span>' if periods else ''
         )
-        tags = " · ".join(phrases[:2])
-        hidden = (f'<input type="hidden" name="csrf" value="{esc(csrf)}">'
-                  f'<input type="hidden" name="lang" value="{esc(lang)}">'
-                  '<input type="hidden" name="tab" value="intents">'
-                  '<input type="hidden" name="action" value="intent_save">'
-                  f'<input type="hidden" name="intent_id" value="{esc(ident)}">')
-        form = (
-            '<form action="./" method="post" class="tafa-intent-form">' + hidden +
-            f'<label><span>{t("Bezeichnung", "Name")}</span>'
-            f'<input type="text" required name="name" minlength="2" maxlength="70" '
-            f'value="{esc(name)}" placeholder="{esc(t("z. B. Heizraumtemperatur", "e.g. basement temperature"))}"></label>'
-            + sensor_field("entity_id", t("Aktueller Hauptsensor (optional bei Zeiträumen)","Current primary sensor (optional for periods)"), entity)
-            + sensor_field("secondary_entity_id", t("Aktueller Zusatzsensor (optional)","Current extra sensor (optional)"), secondary)
-            + period_editor + state_editor +
-            f'<label><span>{t("Sprachbefehle (max. 12) – {zeitraum} für variable Zeitangaben", "Voice phrases (max. 12) – {zeitraum} for variable time periods")}</span>'
-            f'<textarea name="phrases" required rows="4" maxlength="1900" '
-            f'placeholder="{esc(t("Zeige mir die Heizraumtemperatur", "Show me the basement temperature"))}">'
-            f'{esc(chr(10).join(phrases))}</textarea></label>'
-            f'<label><span>{t("Sprachantwort", "Spoken response")}</span>'
-            f'<input type="text" name="response" maxlength="320" required value="{esc(response)}"></label>'
-            '<p class="intent-hint">{wert} · {einheit} · {name} · {wert2} · {einheit2} · {name2} · {zeitraum} · {status} – ' +
-            t("nur diese Textplatzhalter sind erlaubt. Die zweite Messgröße muss konfiguriert sein, sobald die Vorlage sie benutzt.", "Only these text placeholders are supported. Configure a second sensor whenever the reply uses it.") + '</p>'
+        period_editor = (
+            '<details class="intent-advanced intent-period-editor">'
+            '<summary><span class="intent-advanced-title">'
+            f'{t("Zeiträume & Zusatzwerte", "Periods & extra values")}</span>'
+            + period_hint + '<span class="intent-advanced-arrow" aria-hidden="true"></span></summary>'
+            '<div class="intent-advanced-content">'
+            f'<p class="intent-help">{t("Nur erforderlich, wenn eine Frage verschiedene Zeiträume verwendet. Pro Zeitraum bis zu zwei bereits berechnete HA-Werte.", "Only needed for period-based questions. Pick up to two already calculated HA values per period.")}</p>'
+            + ''.join(period_rows) + '</div></details>'
+        )
+
+        rule_rows = []
+        for index in range(4):
+            item = rules[index] if index < len(rules) else {}
+            rule_rows.append(
+                '<div class="intent-rule-row">'
+                '<label class="intent-field">'
+                f'<span>{t("Status", "State")} {index + 1}</span>'
+                f'<input type="text" name="rule_{index}_state" maxlength="48" '
+                f'value="{esc(item.get("state", ""))}" placeholder="on / off / Boost">'
+                '</label>'
+                '<label class="intent-field">'
+                f'<span>{t("Antwort für diesen Status", "Response for this state")}</span>'
+                f'<input type="text" name="rule_{index}_response" maxlength="320" '
+                f'value="{esc(item.get("response", ""))}" '
+                f'placeholder="{esc(t("z. B. Keine Störung erkannt.", "e.g. No fault detected."))}">'
+                '</label></div>'
+            )
+        rule_hint = (
+            f'<span class="intent-config-chip">{len(rules)} '
+            f'{t("Regeln", "rules")}</span>' if rules else ''
+        )
+        if stale:
+            rule_hint += f'<span class="intent-config-chip">{esc(stale)} min</span>'
+        logic_editor = (
+            '<details class="intent-advanced intent-logic-editor">'
+            '<summary><span class="intent-advanced-title">'
+            f'{t("Status & Verfügbarkeit", "Status & availability")}</span>'
+            + rule_hint + '<span class="intent-advanced-arrow" aria-hidden="true"></span></summary>'
+            '<div class="intent-advanced-content">'
+            f'<p class="intent-help">{t("Optional: andere Antworten für on, off, Standby oder Boost; veraltete Werte melden.", "Optional: reply differently for on, off, Standby or Boost; warn on stale readings.")}</p>'
+            + ''.join(rule_rows)
+            + '<div class="intent-availability-fields">'
+            '<label class="intent-field">'
+            f'<span>{t("Falls nicht verfügbar", "When unavailable")}</span>'
+            f'<input type="text" name="unavailable_response" maxlength="320" value="{esc(unavailable)}"></label>'
+            '<label class="intent-field">'
+            f'<span>{t("Maximales Messwertalter (Minuten)", "Maximum reading age (minutes)")}</span>'
+            f'<input type="number" name="stale_after_minutes" min="0" max="1440" value="{esc(stale)}"></label>'
+            '<label class="intent-field intent-stale-message">'
+            f'<span>{t("Antwort bei veraltetem Wert", "Response for stale reading")}</span>'
+            f'<input type="text" name="stale_response" maxlength="320" value="{esc(stale_response)}"></label>'
+            '</div></div></details>'
+        )
+
+        footer = (
+            '<div class="intent-form-footer">'
             '<div class="intent-checks">'
             f'<label><input type="checkbox" name="enabled" value="1" {"checked" if enabled else ""}>'
             f'{t("Aktiviert", "Enabled")}</label>'
             f'<label><input type="checkbox" name="infobox" value="1" {"checked" if infobox else ""}>'
-            f'{t("Sensor-Infobox anzeigen", "Display sensor infobox")}</label></div>'
-            f'<button class="btn btn-primary" type="submit">{t("Sensor-Intent speichern", "Save sensor intent")}</button>'
-            '</form>'
+            f'{t("Infobox anzeigen", "Show infobox")}</label>'
+            '</div>'
+            f'<button type="submit" class="btn btn-primary intent-save">{t("Änderungen speichern" if editing else "Intent erstellen", "Save changes" if editing else "Create intent")}</button>'
+            '</div>'
         )
-        if not is_edit:
-            return '<article class="work-card intent-card intent-new">' + f'<h3>{esc(title)}</h3>' + form + '</article>'
-        extra = (
+        form = (
+            '<form action="./" method="post" class="tafa-intent-form">'
+            + hidden
+            + '<div class="intent-builder-grid">' + voice + sources + answer + '</div>'
+            + '<div class="intent-advanced-grid">' + period_editor + logic_editor + '</div>'
+            + footer + '</form>'
+        )
+        if not editing:
+            return form
+
+        source_label = current or (
+            f'{len(periods)} {t("Zeiträume konfiguriert", "periods configured")}'
+            if periods else t("Keine Quelle", "No source")
+        )
+        tag = t("Aktiv", "Active") if enabled else t("Pausiert", "Paused")
+        summary = (
+            '<span class="intent-entry-glyph" aria-hidden="true">◈</span>'
+            '<span class="intent-entry-copy">'
+            f'<strong>{esc(title)}</strong><small>{esc(source_label)}</small>'
+            '</span>'
+            '<span class="intent-entry-meta">'
+            f'<span class="intent-phrase-chip">{len(phrases)} {t("Befehle", "phrases")}</span>'
+            f'<span class="intent-state {"is-active" if enabled else "is-paused"}">'
+            f'{"● " if enabled else "○ "}{tag}</span>'
+            '</span><span class="intent-entry-chevron" aria-hidden="true"></span>'
+        )
+        search_terms = " ".join((title, current, extra, " ".join(phrases)))
+        actions = (
             '<div class="intent-actions">'
-            f'<form method="post" action="./" class="intent-toggle-form">'
+            '<form method="post" action="./" class="intent-toggle-form">'
             f'<input type="hidden" name="csrf" value="{esc(csrf)}">'
             f'<input type="hidden" name="lang" value="{esc(lang)}">'
             '<input type="hidden" name="tab" value="intents">'
             '<input type="hidden" name="action" value="intent_toggle">'
-            f'<input type="hidden" name="intent_id" value="{esc(ident)}">'
-            f'<button type="submit" class="btn">{t("Deaktivieren", "Disable") if enabled else t("Aktivieren", "Enable")}</button>'
+            f'<input type="hidden" name="intent_id" value="{esc(identifier)}">'
+            f'<button type="submit" class="btn intent-subtle-button">{t("Deaktivieren", "Disable") if enabled else t("Aktivieren", "Enable")}</button>'
             '</form>'
             '<form method="post" action="./" class="intent-delete-form">'
             f'<input type="hidden" name="csrf" value="{esc(csrf)}">'
             f'<input type="hidden" name="lang" value="{esc(lang)}">'
             '<input type="hidden" name="tab" value="intents">'
             '<input type="hidden" name="action" value="intent_delete">'
-            f'<input type="hidden" name="intent_id" value="{esc(ident)}">'
-            f'<button type="submit" class="btn btn-danger">{t("Löschen", "Delete")}</button>'
+            f'<input type="hidden" name="intent_id" value="{esc(identifier)}">'
+            f'<button type="submit" class="btn intent-danger-button">{t("Löschen", "Delete")}</button>'
             '</form></div>'
         )
-        summary = (f'<strong>{esc(title)}</strong> '
-                   f'<span class="intent-state">{"● " if enabled else "○ "}'
-                   f'{t("Aktiv", "Active") if enabled else t("Pausiert", "Paused")}</span>'
-                   f'<small>{esc(entity)} · {esc(tags)}</small>')
-        return ('<details class="work-card intent-card"><summary>' + summary +
-                '</summary>' + form + extra + '</details>')
+        return (
+            f'<details class="work-card intent-card intent-entry" data-intent-search="{esc(search_terms)}">'
+            '<summary>' + summary + '</summary>'
+            '<div class="intent-edit-body">' + form + actions + '</div></details>'
+        )
 
-    description = t(
-        "Home-Assistant-Helfer oder Sensoren zuordnen, optional mit Statusregeln und Aktualitätsprüfung. "
-        "Bis zu zwei lesbare Entitäten pro Zeitraum: Heute, Woche, Monat und Jahr. "
-        "Eine Sprachvariante wie „Wie viel Strom hat die Wärmepumpe {zeitraum} verbraucht?“ erkennt automatisch „heute“, „diese Woche“, „diesen Monat“ und „dieses Jahr“. "
-        "TAFA liest ausschließlich bereits vorhandene Sensorwerte – ohne LLM. Neue Einträge gelten ohne Neustart.",
-        "Use existing Home Assistant helper states, optional state rules and freshness checks. "
-        "Assign up to two readable entities for today, week, month and year. "
-        "A voice phrase like “How much energy did the heat pump use {zeitraum}?” expands into supported German period synonyms. "
-        "TAFA reads already aggregated sensor states without an LLM. Entries activate without restarting HA."
+    active = sum(1 for row in entries if row.get("enabled", True))
+    intro = (
+        '<div class="intent-intro">'
+        '<div><span class="intent-intro-kicker">TAFA · INTENTS</span>'
+        f'<h3>{t("Sprachbefehle verwalten", "Manage voice commands")}</h3>'
+        f'<p>{t("Sprache mit Home-Assistant-Sensoren und Helfern verbinden. Berechnungen bleiben in HA.", "Connect voice commands to Home Assistant sensors and helpers. Calculations stay in HA.")}</p>'
+        '</div>'
+        '<div class="intent-overview-stats">'
+        f'<span><strong>{active}</strong> {t("aktiv", "active")}</span>'
+        f'<span><strong>{len(entries)}</strong> {t("gesamt", "total")}</span>'
+        '</div></div>'
     )
-    note = t(
-        "Wichtig: Für Wochen-, Monats- oder Jahreswerte muss bereits ein passender HA-Sensor existieren. "
-        "TAFA schätzt keine Verbrauchswerte. Keine Schaltbefehle, freien Skripte oder rückwirkenden Zeiträume. "
-        "Es gelten weiterhin die HA-Leseberechtigungen.",
-        "Read-only current sensor values: no commands, historical queries or executable scripts. "
-        "Duplicate utterances are rejected; HA sensor read permissions still apply."
+    create = (
+        '<details class="intent-create" id="intent-create">'
+        '<summary>'
+        '<span class="intent-create-symbol" aria-hidden="true">+</span>'
+        '<span class="intent-create-description">'
+        f'<strong>{t("Neuen Sprachbefehl anlegen", "Create a new voice command")}</strong>'
+        f'<small>{t("Sensor auswählen · Frage hinterlegen · Antwort festlegen", "Select sensor · Add question · Set response")}</small>'
+        '</span><span class="intent-entry-chevron" aria-hidden="true"></span>'
+        '</summary><div class="intent-create-body">' + item_form() + '</div></details>'
     )
-    helper_link = ('<p class="intent-hint">'
-                   '<a href="/config/helpers" target="_top" rel="noopener noreferrer">'
-                   + t("Helfer in Home Assistant verwalten", "Manage helpers in Home Assistant")
-                   + '</a> · '
-                   + t("Berechnungen in HA-Template-Helfern bearbeiten; TAFA liest nur Ergebnisse.",
-                       "Keep calculations in HA template helpers; TAFA reads their results.")
-                   + '</p>')
-    return ('<div class="intent-shell">'
-            f'<p class="subtle">{esc(description)}</p>' + helper_link + status +
-            f'<p class="intent-hint">{esc(note)}</p>'
-            + datalist + item_form() +
-            f'<div class="intent-existing-head"><h3>{t("Eigene Sensor-Intents", "Custom sensor intents")}</h3>'
-            f'<span class="status-pill">{len(entries)} / 40</span></div>'
-            + (''.join(item_form(x) for x in entries)
-               if entries else f'<p class="subtle">{t("Noch keine eigenen Sensor-Intents erstellt.", "No custom sensor intents yet.")}</p>')
-            + '</div>')
+    toolbar = (
+        '<div class="intent-toolbar">'
+        '<div class="intent-list-heading">'
+        f'<h3>{t("Vorhandene Intents", "Existing intents")}</h3>'
+        f'<span class="intent-list-count" id="intent-visible-count">{len(entries)} / 40</span>'
+        '</div>'
+        '<label class="intent-search-label">'
+        '<span class="sr-only">' + t("Intents suchen", "Search intents") + '</span>'
+        f'<input id="intent-search" type="search" autocomplete="off" '
+        f'placeholder="{esc(t("Nach Name oder Sprachbefehl suchen …", "Search names or phrases …"))}" '
+        'aria-controls="intent-entry-grid"></label></div>'
+    )
+    empty = (
+        '<p class="intent-no-results" id="intent-no-results" hidden>'
+        + t("Keine passenden Intents gefunden.", "No matching intents found.") + '</p>'
+    )
+    helper = (
+        '<div class="intent-helper-note">'
+        f'<span>{t("Tipp: Für Berechnungen einfach einen HA-Template-Helfer verwenden.", "Tip: use a Home Assistant template helper for calculations.")}</span>'
+        ' <a href="/config/helpers" target="_top" rel="noopener noreferrer">'
+        + t("Helfer öffnen", "Open helpers") + '</a></div>'
+    )
+    return (
+        '<div class="intent-shell">' + intro + status + datalist + create +
+        toolbar + '<div class="intent-entry-grid" id="intent-entry-grid">'
+        + ''.join(item_form(row) for row in entries)
+        + '</div>' + empty + helper + '</div>'
+    )
