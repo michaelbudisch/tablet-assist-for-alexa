@@ -1,3 +1,12 @@
+## 0.4.91
+
+- Home-Assistant-Integration **0.5.24**: Sicherer Infobox-Vorlageneditor im Control Center unter **Funktionen & Datenquellen**. Titel (optional), Anzeigedauer 5–180 Sekunden und für Standard-Sensorboxen das Ein-/Ausblenden von Zusatzwerten sind zentral, dauerhaft und ohne Core-Neustart nach dem ersten Update editierbar.
+- Der Editor bietet eine schematische Vorschau für Dashboard und Ambient. Gespeicherte Einstellungen erreichen TAFA-Infobox-Hinweise, Ring-/Kamera-Hinweise und visuelle Sprachantworten. Bereits vorhandene Benutzerkonfiguration bleibt erhalten, wenn kein eigenes Profil gespeichert ist.
+- Öffentliche Ambient- und Dashboard-Renderer bleiben getrennte Komponenten; ihre aktuellsten Stände unter `infoboxes/` müssen in privaten `/config/www/tafa/infoboxes/`-Installationen gesondert aktualisiert werden. Die App installiert oder überschreibt diese privaten Dateien **nicht** automatisch.
+- Read-only Legacy-Audit zeigt jetzt pro HA-Gesprächsgruppe mögliche vorhandene Sensor-/Helfer-Quellen aus dem passenden Aktionszweig, ohne dynamische Datenflüsse als sicher migriert zu kennzeichnen.
+- Frontend-Caches für Dashboard, Ambient und die visuelle Antwortschicht werden über die neue Integrationsversion entwertet; zusätzliche Vertrags-/Regressionstests.
+- **Migration:** Erst App und Integration aktualisieren, dann Home Assistant Core einmal neu starten. Legacy-Gruppen, eigene Dashboards und Automationen werden nicht geändert.
+
 ## 0.4.90
 
 - HA-Integration **0.5.23**: zeitlich begrenzte, admin-only Sprachdiagnose mit klarer Trennung nicht korrelierbarer STT-/TTS-Ereignisse; keine Transkripte oder Audiodaten werden gespeichert.

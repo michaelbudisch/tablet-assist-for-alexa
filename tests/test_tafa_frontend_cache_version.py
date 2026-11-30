@@ -14,6 +14,7 @@ class FrontendCacheVersionTests(unittest.TestCase):
         dashboard=(SRC/"dashboard.js").read_text()
         self.assertIn('dashboard.js?v='+VERSION,panel)
         self.assertIn('ambient_night.js?v='+VERSION,dashboard)
+        self.assertIn('response_overlay.js?v='+VERSION,dashboard)
         for filename in ("panel.js","dashboard.js","ambient_night.js"):
             self.assertEqual((SRC/filename).read_bytes(),(BUNDLE/filename).read_bytes())
 

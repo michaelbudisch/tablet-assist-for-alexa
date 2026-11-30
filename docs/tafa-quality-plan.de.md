@@ -63,8 +63,13 @@ Stand: 29. November 2026. Der Entwicklungsbranch dieses Plans ist
 - Zwei unabhängige Renderer für Dashboard und Ambient bleiben Pflicht
 - Gemeinsame Präsentationsmetadaten stehen in
   `infoboxes/template_catalog.json`; sie führen kein JavaScript aus
-- Nächster Schritt: Schema für Einstellungen validieren und
-  Live-Vorschau/Editor sicher an die vorhandenen Renderer anbinden
+- Neuer Einstellungseditor: validierte, im HA-Store gespeicherte Infobox-
+  Präsentationsprofile (optionaler Titel, Dauer, Standard-Zusatzwerte)
+  mit **schematischer** Vorschau beider Modi; keine benutzerdefinierten
+  Scripte oder CSS, kein Gerätezugriff bei der Vorschau
+- Standard-, Schalt-, Heizungs-, Kamera- und Abfallvorlagen werden von
+  unabhängigen Ambient/Dashboard-Renderern angezeigt. Private
+  `/config/www/tafa/infoboxes/`-Dateien werden nicht automatisch ersetzt
 - Ein selbst gebautes Home-Assistant-Dashboard bleibt optional
 
 ## 7. Benachrichtigungen und Datenqualität
@@ -75,8 +80,8 @@ Stand: 29. November 2026. Der Entwicklungsbranch dieses Plans ist
   `tablet_assist_for_alexa.announce` gesendetem Auftrag, HA-Übergabe und
   Fehlerphase, ohne Text und Audiodatei, nur im RAM (max. 64/24 h).
   Direkte Legacy-Skripte sind noch nicht abgedeckt.
-- Noch offen: echte Zustellquittungen der Alexa-Geräte und explizite
-  Testsendung pro Hinweisart
+- Explizite, bestätigungspflichtige Testsendung pro Hinweisart eingebaut;
+  noch offen sind echte Zustellquittungen der Alexa-Geräte
 - Eigene Sensor-Intents unterscheiden nun die Quellzustände `verfügbar`,
   `unavailable/unknown`, `fehlt` und `veraltet` im Control Center.
 - Statistikfehler bleiben ausdrücklich **ungeprüft**, solange keine

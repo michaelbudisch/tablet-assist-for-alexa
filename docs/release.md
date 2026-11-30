@@ -4,7 +4,7 @@
 
 **Versionsquellen statt veralteter fester Zahlen:** Die aktuelle **TAFA-App** steht in [`tafa_app/config.yaml`](../tafa_app/config.yaml), die **HA-Integration** in [`manifest.json`](../custom_components/tablet_assist_for_alexa/manifest.json), die **Device Bridge** in [`android/VERSION`](../android/VERSION) und der **GPU Worker** in [`worker/VERSION`](../worker/VERSION). Ein signiertes Android-Release kann sich vom Quellcode unterscheiden.
 
-## Aktueller Entwicklungsstand (App 0.4.90 / Integration 0.5.23)
+## Aktueller Entwicklungsstand (App 0.4.91 / Integration 0.5.24)
 
 Der gesicherte Migrationszweig enthält zusätzliche Diagnose, Legacy-Analyse,
 Hinweis-/Test-Versand und Sensorqualitätsanzeigen. Vor einer Veröffentlichung
