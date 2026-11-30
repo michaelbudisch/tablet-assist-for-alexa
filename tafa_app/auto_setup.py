@@ -44,7 +44,8 @@ def device_admin_rpc(action, **data):
                             "type": "tablet_assist_for_alexa/device_admin",
                             "action": action, **data}))
         while True:
-            reply = json.loads(ws.recv(timeout=10))
+            # Live Vision + TTS tests may take longer than ordinary settings writes.
+            reply = json.loads(ws.recv(timeout=40 if action == "greeting_test" else 10))
             if reply.get("id") != 1:
                 continue
             if not reply.get("success"):
