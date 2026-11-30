@@ -12,6 +12,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers import config_validation as cv
 from homeassistant.components.http import StaticPathConfig
+from homeassistant.components import panel_custom, frontend
 
 from .const import DOMAIN, ROOMS, settings
 from .app_settings import async_sync_from_app
@@ -86,6 +87,7 @@ async def async_setup(hass: HomeAssistant, config):
         StaticPathConfig("/tablet_assist_for_alexa/room_assist_test.js", str(Path(__file__).parent / "frontend" / "room_assist_test.js"), False),
         StaticPathConfig("/tablet_assist_for_alexa/device_audio.js", str(Path(__file__).parent / "frontend" / "device_audio.js"), False),
         StaticPathConfig("/tablet_assist_for_alexa/panel.js", str(Path(__file__).parent / "frontend" / "panel.js"), False),
+        StaticPathConfig("/tablet_assist_for_alexa/tablet_settings.js", str(Path(__file__).parent / "frontend" / "tablet_settings.js"), False),
         StaticPathConfig("/tablet_assist_for_alexa/brand.svg", str(Path(__file__).parent / "frontend" / "brand.svg"), False),
         StaticPathConfig("/tablet_assist_for_alexa/dashboard.js", str(Path(__file__).parent / "frontend" / "dashboard.js"), False),
         StaticPathConfig("/tablet_assist_for_alexa/ambient_night.js", str(Path(__file__).parent / "frontend" / "ambient_night.js"), False),
@@ -226,8 +228,23 @@ async def async_setup_entry(hass, entry):
     await hass.config_entries.async_forward_entry_setups(entry, active_platforms)
     hass.services.async_register(DOMAIN, "announce", announce, schema=ANNOUNCE_SCHEMA)
     register_tafa_modules(hass, entry)
-    # No extra TAFA sidebar/dashboard. The Supervisor App is the only
-    # configuration and speech-control user interface.
+    # The Supervisor Ingress remains admin-only. This separate native HA panel
+    # is intentionally available to all authenticated users, but reads/writes
+    # only devices owned by their HA user (enforced by WakeDeviceView).
+    # In contrast, App infrastructure settings and cross-device pairing
+    # continue to require admin authorization.
+    if not hass.data.setdefault(DOMAIN, {}).get("_tablet_settings_panel_registered"):
+        await panel_custom.async_register_panel(
+            hass=hass,
+            frontend_url_path="tafa-tablet",
+            webcomponent_name="tafa-tablet-settings-card",
+            module_url="/tablet_assist_for_alexa/tablet_settings.js?v=0.5.24",
+            sidebar_title="TAFA Tablet-Einstellungen",
+            sidebar_icon="mdi:tablet-dashboard",
+            require_admin=False,
+            embed_iframe=False,
+        )
+        hass.data[DOMAIN]["_tablet_settings_panel_registered"] = True
     await reminders.load()
     entry.async_on_unload(entry.add_update_listener(_reload))
     return True
@@ -255,4 +272,6 @@ async def async_unload_entry(hass, entry):
         hass.services.async_remove(DOMAIN, "announce")
         hass.data.get(DOMAIN, {}).pop("infobox_profiles", None)
         unregister_tafa_modules(hass)
+        if hass.data.get(DOMAIN, {}).pop("_tablet_settings_panel_registered", False):
+            frontend.async_remove_panel(hass, "tafa-tablet", warn_if_unknown=False)
     return ok

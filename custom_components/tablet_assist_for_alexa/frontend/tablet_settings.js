@@ -1,0 +1,234 @@
+/* TAFA per-tablet settings — authenticated HA API, owner-scoped, no Supervisor credentials.
+ * Frontend only: backend checks that each tablet belongs to the current HA user.
+ * Compatible with Lovelace custom card and the future TAFA settings panel.
+ */
+const API="tablet_assist_for_alexa/wake_devices";
+const AMBIENT="/tablet_assist_for_alexa/ambient_profiles_client.js?v=0.5.24";
+const FIELDS=[
+ ["word","Rufwort","select",[["Jarvis","Jarvis"],["Hey Jarvis","Hey Jarvis"],["Alexa","Alexa"],["Alle drei","Alle drei"]]],
+ ["voice_mode","Mikrofonmodus","select",[["mute","Aus"],["wake","Rufwort"],["continuous","Dauerbetrieb"]]],
+ ["audio_output_mode","Audioausgabe","select",[["auto","Automatisch"],["bluetooth","Bluetooth"],["tablet","Tablet"]]],
+ ["followup_limit","Anschlussfragen ohne erneutes Rufwort","number",-1,100,1],
+ ["mic_gain","Mikrofonverstärkung (%)","number",50,200,5],
+ ["strict","Rufwort-Erkennung (1 = tolerant, 3 = streng)","number",1,3,1],
+ ["cooldown","Sperrzeit nach Aktivierung (s)","number",3,30,1],
+ ["hold","Rufwort-Empfindlichkeit (%)","number",10,90,1],
+ ["pause_ms","Ende der Sprechpause (ms)","number",900,3200,100],
+ ["brightness","Helligkeit (%)","number",1,100,1],
+ ["screen_awake","Bildschirm eingeschaltet halten","check"],
+ ["display_control_enabled","Display-Steuerung durch TAFA","check"]
+];
+const TEXT={de:{
+ title:"TAFA · Tablet-Einstellungen",intro:"Einstellungen gelten nur für dein zugeordnetes Tablet. Andere Geräte, die Serverkonfiguration und Benutzerverwaltung bleiben geschützt.",
+ none:"Diesem Home-Assistant-Benutzer ist noch kein TAFA-Tablet zugeordnet. Die erstmalige Kopplung erfolgt durch einen Administrator.",
+ device:"Tablet auswählen",reload:"Aktualisieren",save:"Änderungen speichern",saved:"Einstellungen in Home Assistant gespeichert.",unchanged:"Keine Änderungen.",loading:"TAFA-Geräte werden geladen …",error:"TAFA-Geräte nicht erreichbar",ambient:"Ambient · Kalender und Annäherung",ambientIntro:"Kalender, Annäherungssensor, Anzeigezeit und Sensorknoten für dein Tablet verwalten.",
+ admin:"Server-Einstellungen wie GPU, Integrationen und Raumzuordnung bleiben im Administrator-Control-Center.",
+ mode:"-1 = unbegrenzt, 0 = keine Anschlussfragen",pending:"Einstellungen werden gespeichert …",offline:"Gerät offline · Einstellungen werden bei der nächsten Verbindung übernommen."},
+ en:{
+ title:"TAFA · Tablet settings",intro:"Settings apply only to your paired tablet. Other devices, server configuration and users remain protected.",
+ none:"No TAFA tablet is assigned to this Home Assistant user. An administrator must first pair it.",
+ device:"Select tablet",reload:"Refresh",save:"Save changes",saved:"Settings saved in Home Assistant.",unchanged:"No changes.",loading:"Loading TAFA devices …",error:"Cannot reach TAFA devices",ambient:"Ambient · Calendar and presence",ambientIntro:"Configure calendar, proximity sensor, display duration and sensor nodes for your tablet.",
+ admin:"Server settings such as GPU, integrations and room assignments remain administrator-only.",
+ mode:"-1 = unlimited, 0 = no follow-up questions",pending:"Saving settings …",offline:"Device offline · Settings apply on reconnect."}
+};
+const STYLE=[
+ ":host{display:block;color:var(--primary-text-color,#e8f4fa);font:14px Roboto,Arial,sans-serif;--tafa-edge:var(--divider-color,#34465b);--tafa-card:var(--card-background-color,#1a2533)}",
+ "*{box-sizing:border-box}.frame{max-width:1000px;margin:0 auto;padding:18px 14px 40px}.header{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}",
+ "h2{font-size:23px;margin:0 0 7px}h3{font-size:16px;margin:0 0 12px}.muted{color:var(--secondary-text-color,#9baeba);line-height:1.55}.section{border:1px solid var(--tafa-edge);background:var(--tafa-card);border-radius:14px;padding:17px;margin-top:16px}",
+ ".fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:13px;margin:14px 0}.field{display:flex;flex-direction:column;gap:7px;min-width:0;font-size:13px}.field.check{flex-direction:row;align-items:center;margin-top:22px}",
+ "select,input:not([type=checkbox]){background:var(--secondary-background-color,#16202d);color:inherit;border:1px solid var(--tafa-edge);border-radius:8px;min-width:0;width:100%;padding:11px;font:inherit;min-height:42px}",
+ "input[type=checkbox]{width:19px;height:19px;accent-color:var(--primary-color,#38bfa8)}button{background:var(--secondary-background-color,#233447);color:inherit;border:1px solid var(--tafa-edge);border-radius:8px;padding:10px 15px;cursor:pointer;min-height:42px;font:inherit}button.primary{background:var(--primary-color,#137b6f);color:#fff}",
+ "button:disabled{opacity:.5;cursor:default}.actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.status{margin-top:13px;min-height:20px}.small{font-size:12px}.detail{margin-top:12px}summary{cursor:pointer;font-weight:600}summary:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--primary-color,#38bfa8);outline-offset:3px}",
+ "@media(max-width:600px){.frame{padding:10px 9px 26px}.section{padding:13px}.fields{grid-template-columns:1fr}}"
+].join("");
+function tag(name,classes,text){
+ const element=document.createElement(name);
+ if(classes)element.className=classes;
+ if(text!==undefined)element.textContent=String(text);
+ return element;
+}
+function bounded(key,value){
+ const schema=FIELDS.find(f=>f[0]===key);
+ if(!schema)throw Error("Unsupported field");
+ if(schema[2]==="check")return Boolean(value);
+ if(schema[2]==="select"){
+  if(!schema[3].some(option=>option[0]===value))throw Error("Invalid "+key);
+  return value;
+ }
+ const n=Number(value);
+ if(!Number.isInteger(n)||n<schema[3]||n>schema[4])throw Error("Invalid "+key);
+ return n;
+}
+class TafaTabletSettingsCard extends HTMLElement {
+ constructor(){
+  super();this.attachShadow({mode:"open"});this._hass=null;this._devices=[];
+  this._selected="";this._loading=false;this._saving=false;this._message="";
+  this._loaded=false;this._connection=null;this._ambientEditor=null;
+  this._onChange=this._onChange.bind(this);this._onClick=this._onClick.bind(this);
+ }
+ set hass(hass){
+  const changed=this._connection!==hass?.connection;
+  this._hass=hass;
+  if(this._ambientEditor)this._ambientEditor.hass=hass;
+  if(this.isConnected&&changed&&!this._loading){this._loaded=false;this._connection=hass?.connection;void this.load();}
+ }
+ get hass(){return this._hass;}
+ setConfig(_config){}
+ getCardSize(){return 9;}
+ connectedCallback(){
+  this.shadowRoot.addEventListener("change",this._onChange);
+  this.shadowRoot.addEventListener("click",this._onClick);
+  this.render();
+  if(this._hass&&!this._loaded)void this.load();
+ }
+ disconnectedCallback(){
+  this.shadowRoot.removeEventListener("change",this._onChange);
+  this.shadowRoot.removeEventListener("click",this._onClick);
+  this._ambientEditor=null;
+ }
+ async request(action,payload={}){
+  if(!this._hass?.callApi)throw Error("Home Assistant API not ready");
+  return this._hass.callApi("POST",API,{action,...payload});
+ }
+ async load(){
+  if(this._loading||!this.isConnected)return;
+  this._loading=true;this._message="";this.render();
+  try{
+   const result=await this.request("list");
+   if(!Array.isArray(result?.devices))throw Error("Invalid TAFA response");
+   this._devices=result.devices.filter(device=>/^[a-f0-9]{32}$/.test(device.device_id||""));
+   if(!this._devices.some(device=>device.device_id===this._selected)){
+    this._selected=this._devices[0]?.device_id||"";
+   }
+   this._loaded=true;this._message="";
+  }catch(e){this._loaded=false;this._message=String(e?.message||e).slice(0,200);}
+  finally{this._loading=false;this.render();}
+ }
+ _lang(){return String(this._hass?.locale?.language||this._hass?.language||"de").startsWith("de")?"de":"en";}
+ selected(){return this._devices.find(device=>device.device_id===this._selected)||null;}
+ _onChange(event){
+  const target=event.target;
+  if(target?.dataset?.tafaDevice==="1"){this._selected=target.value;this.render();}
+ }
+ _onClick(event){
+  const button=event.target.closest("button[data-tafa-action]");
+  if(!button)return;
+  if(button.dataset.tafaAction==="reload"){void this.load();return;}
+  if(button.dataset.tafaAction==="save"){void this.save();}
+ }
+ collect(){
+  const device=this.selected();
+  if(!device)throw Error("No registered tablet");
+  const settings={};
+  for(const field of FIELDS){
+   const key=field[0];
+   const input=this.shadowRoot.querySelector('[data-setting="'+key+'"]');
+   if(!input)continue;
+   const val=bounded(key,field[2]==="check"?input.checked:input.value);
+   if(key==="voice_mode"){
+    const muted=val==="mute";
+    if(Boolean(device.muted)!==muted)settings.muted=muted;
+    if(!muted&&val!==device.voice_mode)settings.voice_mode=val;
+    continue;
+   }
+   if(val!==device[key])settings[key]=val;
+  }
+  return settings;
+ }
+ async save(){
+  if(this._saving||!this.selected())return;
+  let changes;
+  try{changes=this.collect();}catch(e){this._message=String(e.message||e);this.status();return;}
+  const t=TEXT[this._lang()];
+  if(!Object.keys(changes).length){this._message=t.unchanged;this.status();return;}
+  this._saving=true;this._message=t.pending;this.status();
+  try{
+   const deviceId=this._selected;
+   const keys=Object.keys(changes);
+   // Home Assistant bounds each write to 12 validated keys. Most writes are one request.
+   for(let i=0;i<keys.length;i+=10){
+    const patch=Object.fromEntries(keys.slice(i,i+10).map(k=>[k,changes[k]]));
+    await this.request("configure",{device_id:deviceId,settings:patch});
+   }
+   const result=await this.request("list");
+   this._devices=Array.isArray(result.devices)?result.devices:this._devices;
+   this._message=t.saved;
+  }catch(e){this._message=String(e?.message||e).slice(0,180)+" · "+t.error;}
+  finally{this._saving=false;this.render();}
+ }
+ status(){
+  const s=this.shadowRoot.querySelector('[data-tafa-status]');
+  if(s)s.textContent=this._message;
+ }
+ async ambient(target){
+  if(!target||!this._hass||!this._selected)return;
+  try{
+   await import(AMBIENT);
+   if(!this.isConnected||!target.isConnected)return;
+   const editor=document.createElement("tafa-ambient-profiles-editor");
+   editor.hass=this._hass;target.replaceChildren(editor);this._ambientEditor=editor;
+  }catch(e){target.textContent="Ambient-Editor nicht verfügbar: "+String(e.message||e).slice(0,130);}
+ }
+ render(){
+  if(!this.isConnected)return;
+  this._ambientEditor=null;
+  const t=TEXT[this._lang()],device=this.selected(),root=this.shadowRoot;
+  root.replaceChildren();
+  const style=tag("style");style.textContent=STYLE;root.append(style);
+  const frame=tag("div","frame"),header=tag("header","header");
+  const heading=tag("div");heading.append(tag("h2","",t.title),tag("p","muted",t.intro));
+  header.append(heading);const refresh=tag("button","",t.reload);
+  refresh.type="button";refresh.dataset.tafaAction="reload";refresh.disabled=this._loading||this._saving;
+  header.append(refresh);frame.append(header);
+  if(this._loading||!this._loaded){
+   frame.append(tag("p","muted",this._loading?t.loading:this._message||t.error));
+   root.append(frame);return;
+  }
+  if(!device){frame.append(tag("section","section",t.none));root.append(frame);return;}
+  const box=tag("section","section");
+  box.append(tag("h3","",t.device));
+  const select=tag("select");
+  select.dataset.tafaDevice="1";
+  for(const item of this._devices){
+   const option=tag("option","",(item.room||item.device_name||"Tablet")+(item.online?" · online":" · offline"));
+   option.value=item.device_id;option.selected=item.device_id===this._selected;select.append(option);
+  }
+  box.append(select);
+  if(!device.online)box.append(tag("p","muted small",t.offline));
+  const grid=tag("div","fields");
+  for(const f of FIELDS){
+   const key=f[0],label=tag("label","field"+(f[2]==="check"?" check":"")),name=tag("span","",f[1]);
+   let input;
+   if(f[2]==="select"){
+    input=tag("select");
+    const value=key==="voice_mode"&&device.muted?"mute":device[key];
+    for(const [v,title] of f[3]){const opt=tag("option","",title);opt.value=v;opt.selected=v===value;input.append(opt);}
+   }else if(f[2]==="check"){
+    input=tag("input");input.type="checkbox";input.checked=Boolean(device[key]);
+   }else{
+    input=tag("input");input.type="number";input.min=String(f[3]);input.max=String(f[4]);input.step=String(f[5]);
+    input.value=String(Number.isFinite(Number(device[key]))?device[key]:f[3]);
+   }
+   input.dataset.setting=key;
+   if(f[2]==="check")label.append(input,name);else label.append(name,input);
+   grid.append(label);
+  }
+  box.append(grid,tag("p","muted small",t.mode));
+  const actions=tag("div","actions"),save=tag("button","primary",t.save);
+  save.type="button";save.dataset.tafaAction="save";save.disabled=this._saving;
+  actions.append(save);box.append(actions);
+  const status=tag("p","status muted");status.dataset.tafaStatus="1";status.setAttribute("role","status");status.textContent=this._message;box.append(status);
+  frame.append(box);
+  const ambient=tag("section","section");
+  const details=tag("details","detail");
+  const summary=tag("summary","",t.ambient);
+  details.append(summary,tag("p","muted",t.ambientIntro));
+  const ambientHost=tag("div");
+  details.append(ambientHost);
+  details.addEventListener("toggle",()=>{if(details.open&&!ambientHost.firstChild)void this.ambient(ambientHost);});
+  ambient.append(details);frame.append(ambient);
+  frame.append(tag("p","muted small",t.admin));
+  root.append(frame);
+ }
+}
+if(!customElements.get("tafa-tablet-settings-card"))customElements.define("tafa-tablet-settings-card",TafaTabletSettingsCard);
