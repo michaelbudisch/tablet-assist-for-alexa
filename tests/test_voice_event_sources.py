@@ -21,7 +21,8 @@ class VoiceEventSourceTests(unittest.TestCase):
         src = (HA / "switch_intent_bridge.py").read_text()
         self.assertIn('diagnostics.record("action", backend="native_assist"', src)
         self.assertIn('reason="state_confirmed"', src)
-        self.assertLess(src.index("confirmed_transition("), src.index('diagnostics.record("action"'))
+        self.assertIn("if not confirmed_transition(entity_id, previous, desired):", src)
+        self.assertLess(src.index("if not confirmed_transition("), src.index("notify(route, entity_id, previous, desired, context, new_state)"))
         self.assertNotIn('diagnostics.record("action", backend=user_input.text', src)
 
     def test_sanitized_diagnostic_schema_is_included_in_app_bundle(self):
