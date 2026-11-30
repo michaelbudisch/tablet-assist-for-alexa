@@ -1,44 +1,68 @@
-# TAFA-Sprachdiagnose (Entwicklungsstand)
+# TAFA-Sprachdiagnose
 
 Die Diagnose ist eine **administrative, nur lesbare** HA-WebSocket-Abfrage
 `tablet_assist_for_alexa/voice_diagnostics`, optional mit `limit` (1–48).
-Nur angemeldete HA-Administratoren können die Daten lesen.
+Sie wird im bestehenden Control Center im Bereich Diagnose angezeigt.
+Das Control Center kann für normale Benutzer freigegeben sein; die
+WebSocket-Diagnose selbst bleibt admin-only.
 
-Die Integration führt maximal 48 fertige Teilabläufe im Arbeitsspeicher für
-höchstens 15 Minuten. HA speichert weder Ton, erkannte Sätze, generierte Texte,
-Passwörter noch externe URLs in diesem Puffer. Ein Neustart leert den Puffer.
+Die Integration hält höchstens 48 fertige Teilabläufe maximal 15 Minuten
+im RAM. Nach Ablauf werden sie entfernt; ein flüchtiger Zähler
+`statistics.observed_total` unterscheidet „seit Neustart überhaupt
+kein Ereignis“ von „in den letzten 15 Minuten kein Ereignis“. Auch
+`uptime_seconds` und das Alter des letzten erfassten Ereignisses werden
+nur im laufenden HA-Prozess ermittelt.
 
-### Was lässt sich nachvollziehen?
+## Wirklich beobachtete Ereignisse
 
-- Gesprächsrouter: HA-Gerätekennung, ermittelter lokaler Intent (oder
-  `unclassified`), HA-Satztrigger, HA-Datenabfrage, LLM, Antwort,
-  Infobox-Ereignis, Laufzeiten und Fehler.
-- STT: Backend, Gesamtdauer, Erfolg und CPU-Fallback.
-- Streaming-TTS: Backend, Gesamtdauer, Erfolg und Fallback.
+- **Rufwort**: Authentifizierte Android Device Bridge meldet native
+  Rufwortstatus-Übergänge sowie die vorhandene legacy-/wake-API.
+  Akzeptierte Ereignisse, Sperrzeiten, stumme Mikrofone, veraltete
+  oder abweichende Rufwörter und Vorrang eines anderen Tablets
+  bekommen feste, datensparsame Kennungen.
+- **STT**: Backend, beobachtete Laufzeit, Erfolg und CPU-Fallback.
+- **Gesprächsrouter**: Klassifikation, HA-Satztrigger, TAFA-Intent/
+  Hausdaten, Durchsage, Erinnerung, KI-Agent, Antwort- und
+  Infobox-Publikationsschritte. `resolved_by` wird nur aus
+  einem tatsächlich erfolgreich zurückgegebenen Teilschritt abgeleitet.
+- **Bestätigte Schaltaktion**: Die native Assist-Schaltbrücke
+  protokolliert ausschließlich einen von Home Assistant bestätigten
+  Zustandswechsel für ein vorher angemeldetes und passend
+  zugeordnetes Tablet. Keine Vermutung aus Formulierungen.
+- **Streaming TTS**: Backend, Dauer, Fehler und Fallback.
 
-**Wichtig:** HA reicht nicht für jeden STT-/TTS-Vorgang eine gemeinsame
-Anfragekennung oder Tablet-ID durch. Diese Vorgänge erscheinen als
-`correlated: false` **separat** und werden bewusst nicht anhand nahe
-beieinanderliegender Zeitstempel zu einem Gespräch zusammengefügt. Das
-Android-Gerät hat zusätzlich seine eigene lokale VoiceTrace-Diagnose.
+**Wichtig:** Native Home-Assistant-Satztrigger können einen lokalen
+Befehl verarbeiten, *bevor* er die TAFA-Konversations-Entity erreicht.
+Dann existiert kein Gesprächsroutertrace zu diesem Befehl, obwohl STT,
+TTS und eventuell eine Schaltbestätigung erfasst sind. HA liefert nicht
+an alle Stufen eine identische Anfragekennung/Tablet-ID. Deshalb
+haben STT/TTS/Rufwort/Schaltaktionen `correlated: false`; sie
+werden **nicht anhand ähnlicher Zeitstempel zusammengefügt**.
+Nur innerhalb eines tatsächlichen Konversationsrouter-Aufrufs werden
+die Unterstufen über dieselbe interne ContextVar verknüpft.
 
-### Beispielabfrage
+Keine Audioaufnahmen, Transkripte, generierten Antworttexte,
+freien Fehlermeldungen, Passwörter oder externen URLs. Diagnose ist
+keine dauerhafte Recorder-Historie und keine verifizierte
+Bluetooth-/Echo-Wiedergabequittung.
 
-Im autorisierten HA-WebSocket (für Admins) senden:
+### Beispielabfrage (HA-Admin-WebSocket)
 
 ```json
 {"id":1,"type":"tablet_assist_for_alexa/voice_diagnostics","limit":20}
 ```
 
-Die Diagnose ist für Entwicklung und kurze Fehleranalysen gedacht, nicht als
-dauerhafte Sprachaufzeichnung. Weitere Geräte-/Pipeline-Korrelationsmerkmale
-müssen explizit und in allen Komponenten gleichartig transportiert werden,
-bevor eine lückenlose Ende-zu-Ende-Anzeige möglich ist.
+Der WebSocket liefert `items`, `capacity`, `retention_seconds` und
+`statistics`. Im Control Center kann **Aktualisieren** benutzt werden.
+Zum Testen ein echtes Android-Rufwort und anschließend eine lokale
+Lichtschaltung ausführen; im Anschluss die einzelnen Ereignisse
+vergleichen. Ein kompletter, korrelierter Ablauf erfordert
+explizit über alle Stufen transportierte Anfrage-IDs.
 
-## Versionen / Bündelung
+## Veröffentlichung
 
-Die Versionsdatei `VERSION` wird mit dem Integrationsmanifest konsistent
-gehalten. Die separat veröffentlichte TAFA-App hat eine eigene Version in
-`tafa_app/config.yaml`. Vor dem Release muss die App den gesamten neuen
-Integrationscode in `tafa_app/bundle/tablet_assist_for_alexa` enthalten
-und alle lokalen Imports in `tafa_app/Dockerfile` kopieren.
+Die HA-Integration ist im `VERSION`-File und Manifest versioniert,
+zusätzlich im TAFA-App-Bundle gespiegelt. Die App hat eine eigene
+Version. Bei neuer Backendversion ist ein Home-Assistant-Core-
+Neustart nötig; ein App-Neustart allein lädt keine neuen Python-
+Module in den laufenden HA-Prozess.

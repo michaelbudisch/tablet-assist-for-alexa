@@ -1,3 +1,11 @@
+## 0.4.94
+
+- HA-Integration **0.5.25**: Die bestehende Sprachdiagnose erfasst jetzt auch native Rufworterkennungen der Android Device Bridge (akzeptiert, abgelehnt, Sperrzeit, anderer Raum gewann), sowie **tatsächlich bestätigte Schaltaktionen** aus dem vorhandenen HA-Zustandswechsel-Bridge. Keine Geräteaktion wird allein aus gesprochenem Text als erfolgreich markiert.
+- Gesprächsrouter-Diagnose zeigt an, welche beobachtete Route die Antwort lieferte (HA-Satztrigger, TAFA lokale Daten/Intent, Erinnerung, Durchsage oder KI); keine zeitbasierte Verknüpfung unzusammenhängender STT-, TTS-, Rufwort- und Zustandsereignisse.
+- **Leerlauf-Anzeige korrigiert:** Wegen des 15-Minuten-Datenschutzlimits abgelaufene Einträge werden nicht mehr mit „seit Neustart keine Sprachereignisse“ verwechselt. Ein flüchtiger Zähler zeigt die Gesamtzahl seit dem Backendstart. Kontrollzentrum bietet einen manuellen Aktualisieren-Link und klare Bezeichnungen für Stufen, Laufzeiten und Ablehnungsgründe.
+- Weiterhin keine Aufnahmen, Transkripte, gesprochene Antworten, externen URLs oder dynamischen Fehlertexte im Diagnosespeicher. Maximal 48 Ereignisse für höchstens 15 Minuten, Zähler nur im RAM. Native HA-Satzbefehle können den TAFA-Gesprächsrouter umgehen: bestätigte Schaltaktionen erscheinen daher als **eigenständige** Ereignisse, nicht als gefälschte komplette Gesprächstraces.
+- Bestehendes Dashboard, Ambient-Modus und App-Einstellungen bleiben unverändert. Nach App-Installation HA-Integration aktualisieren und Home Assistant Core einmal neu starten; das Dashboard-JS hat aktualisierte Cacheversionen für die neue Integration.
+
 ## 0.4.93
 
 - **Robustere TAFA-Loginfreigabe:** Administratoren und über die bestehende Checkbox berechtigte HA-Benutzer werden direkt anhand der vom Supervisor für die aktive Ingress-Session bestätigten `X-Remote-User-Id` und `X-Remote-User-Groups` geprüft. Es gibt keine zusätzliche `config/auth/list`-WebSocket-Abfrage für jeden Seiten-, Audio- und Dateizugriff mehr; damit entfällt die bisher beobachtete Fehlerquelle `HTTP 502`.
