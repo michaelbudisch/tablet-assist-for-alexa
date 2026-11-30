@@ -31,8 +31,9 @@ class NativeAudioContract(unittest.TestCase):
                              read("tafa_app/bundle/tablet_assist_for_alexa/"+f))
     def test_followups_are_per_device_and_allow_unlimited(self):
         src=read("custom_components/tablet_assist_for_alexa/relay/relay_wake_devices.py")
-        self.assertIn('"followup_limit": -1',src)
+        self.assertIn('"followup_limit": 3',src)
         self.assertIn('"followup_limit": (-1, 100)',src)
+        self.assertIn('remote>=0',read("android/app/src/main/java/de/tafa/devicebridge/FollowupPolicy.java"))
         ui=read("custom_components/tablet_assist_for_alexa/frontend/voice_tools.js")
         self.assertIn("followupSelect",ui)
         self.assertIn("followup_limit:Number(",ui)

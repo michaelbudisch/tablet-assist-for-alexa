@@ -17,7 +17,7 @@ def clean_settings():
                 definitions[node.targets[0].id]=ast.literal_eval(node.value)
     cls=next(node for node in tree.body if isinstance(node,ast.ClassDef) and node.name=="WakeDevices")
     method=next(node for node in cls.body if isinstance(node,ast.FunctionDef) and node.name=="clean_settings")
-    bare=ast.ClassDef(name="Stub",bases=[],keywords=[],body=[method],decorator_list=[])
+    bare=ast.ClassDef(name="Stub",bases=[],keywords=[],body=[method],decorator_list=[],type_params=[])
     ns=dict(definitions)
     exec(compile(ast.fix_missing_locations(ast.Module(body=[bare],type_ignores=[])),str(BASE), "exec"),ns)
     return ns["Stub"].clean_settings,definitions["DEFAULTS"]

@@ -31,6 +31,7 @@ class Hass:
     def __init__(self):
         self.signals=[]
         self.fired=[]
+        self.data={}  # HA diagnostic context is optional in standalone unit tests
         self.bus=self
 
     def async_fire(self, kind, payload):
