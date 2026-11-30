@@ -39,6 +39,8 @@ from .sensor_intents import SensorIntents
 from .sensor_intents_ws import sensor_intents_command
 from .voice_diagnostics import VoiceDiagnostics
 from .notice_history import NoticeHistory
+from .infobox_profiles import InfoboxProfiles
+from .infobox_profiles_ws import infobox_profiles_command
 from .voice_diagnostics_ws import voice_diagnostics_command
 from .web_search import search_command
 from .web_article import article_read_command
@@ -60,6 +62,7 @@ async def async_setup(hass: HomeAssistant, config):
     websocket_api.async_register_command(hass, learning_command)
     websocket_api.async_register_command(hass, sensor_intents_command)
     websocket_api.async_register_command(hass, voice_diagnostics_command)
+    websocket_api.async_register_command(hass, infobox_profiles_command)
     websocket_api.async_register_command(hass, search_command)
     websocket_api.async_register_command(hass, article_read_command)
     websocket_api.async_register_command(hass, async_sync_from_app)
@@ -200,9 +203,12 @@ async def async_setup_entry(hass, entry):
     await learning.load()
     sensor_intents = SensorIntents(hass, entry)
     await sensor_intents.load()
+    infobox_profiles = InfoboxProfiles(hass, entry)
+    await infobox_profiles.load()
     data = hass.data.setdefault(DOMAIN, {})
     data.setdefault("voice_diagnostics", VoiceDiagnostics())
     data.setdefault("notice_history", NoticeHistory())
+    data["infobox_profiles"] = infobox_profiles
     data[entry.entry_id] = LocalData(hass, cfg, reminders, learning, sensor_intents)
     # TAFA betreibt Audio und Wakeword ausschließlich im eigenen Namensraum.
     from .relay.relay_room_adapter import setup_room_audio
@@ -247,5 +253,6 @@ async def async_unload_entry(hass, entry):
         if data:
             data.reminders.close()
         hass.services.async_remove(DOMAIN, "announce")
+        hass.data.get(DOMAIN, {}).pop("infobox_profiles", None)
         unregister_tafa_modules(hass)
     return ok

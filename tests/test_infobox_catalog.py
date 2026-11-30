@@ -13,7 +13,7 @@ class InfoboxCatalogTests(unittest.TestCase):
         catalog = json.loads((ROOT / "template_catalog.json").read_text(encoding="utf-8"))
         self.assertEqual(catalog["schema_version"], 1)
         self.assertEqual({row["id"] for row in catalog["templates"]},
-                         {"standard", "switch", "heating", "camera"})
+                         {"standard", "switch", "heating", "camera", "waste"})
         for row in catalog["templates"]:
             with self.subTest(template=row["id"]):
                 self.assertRegex(row["id"], r"^[a-z][a-z0-9_]+$")

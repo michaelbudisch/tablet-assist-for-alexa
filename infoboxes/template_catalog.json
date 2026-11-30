@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "description": "Presentation metadata only. Dashboard and Ambient remain independent renderers; not a runtime evaluator.",
+  "description": "Validated presentation settings only; mode-specific renderer styles remain independent. No scripts or service calls.",
   "templates": [
     {
       "id": "standard",
@@ -12,7 +12,8 @@
         "title",
         "duration_seconds",
         "show_secondary"
-      ]
+      ],
+      "name_en": "Standard / Sensors"
     },
     {
       "id": "switch",
@@ -23,7 +24,8 @@
       "editable_fields": [
         "title",
         "duration_seconds"
-      ]
+      ],
+      "name_en": "Switch"
     },
     {
       "id": "heating",
@@ -33,9 +35,9 @@
       "ambient": "ambient/heating-oil.js",
       "editable_fields": [
         "title",
-        "duration_seconds",
-        "show_secondary"
-      ]
+        "duration_seconds"
+      ],
+      "name_en": "Heating / oil"
     },
     {
       "id": "camera",
@@ -43,6 +45,19 @@
       "topic": "camera",
       "dashboard": "dashboard/camera.js",
       "ambient": "ambient/camera.js",
+      "editable_fields": [
+        "title",
+        "duration_seconds"
+      ],
+      "name_en": "Camera snapshot"
+    },
+    {
+      "id": "waste",
+      "name_de": "Abfallkalender",
+      "name_en": "Waste collection",
+      "topic": "waste",
+      "dashboard": "dashboard/waste.js",
+      "ambient": "ambient/waste.js",
       "editable_fields": [
         "title",
         "duration_seconds"

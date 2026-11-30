@@ -120,6 +120,12 @@ async def notice_subscribe(hass, connection, msg):
                         (user.is_admin or user.permissions.check_entity(entity_id, POLICY_READ))):
                     visible[key] = entity_id
             presentation.update({"template": "waste", "sources": visible})
+        profiles = hass.data.get(DOMAIN, {}).get("infobox_profiles")
+        if profiles is not None:
+            template_id = raw.get("template")
+            if template_id not in ("switch", "heating", "waste"):
+                template_id = "camera" if camera else "standard"
+            presentation = profiles.decorate(presentation, template_id)
         connection.send_event(msg["id"], presentation)
 
     unsub = hass.bus.async_listen("tafa_infobox_show", on_notice)
