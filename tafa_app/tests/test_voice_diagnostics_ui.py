@@ -13,7 +13,7 @@ class DiagnosticsPanelTests(unittest.TestCase):
     def test_unavailable_backend_is_visible_but_not_fatal(self):
         with patch.object(ui, "snapshot", side_effect=RuntimeError("offline")):
             html = ui.render_panel("token", "de")
-        self.assertIn("Noch keine Diagnosedaten", html)
+        self.assertIn("Sprachdiagnose momentan nicht erreichbar", html)
 
     def test_empty_state_distinguishes_ttl_expiry_from_no_events(self):
         expired = {"items": [], "statistics": {"observed_total": 3,
@@ -44,7 +44,7 @@ class DiagnosticsPanelTests(unittest.TestCase):
             html = ui.render_panel("token", "de")
         self.assertIn("&lt;script&gt;", html)
         self.assertNotIn("<script>", html)
-        self.assertIn("local_data", html)
+        self.assertIn("TAFA-Intent / Hausdaten", html)
 
 
 if __name__ == "__main__":

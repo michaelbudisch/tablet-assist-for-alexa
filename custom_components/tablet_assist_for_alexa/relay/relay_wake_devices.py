@@ -85,7 +85,9 @@ class WakeDevices:
     def record_wake_diagnostic(self, identifier, *, status="ok", reason="accepted",
                                origin="native"):
         """Only fixed metadata; no wake phrase, microphone data or transcript."""
-        diagnostics = self.hass.data.get(DOMAIN, {}).get("voice_diagnostics")
+        # Diagnostic reporting must never block the actual wake route, even
+        # on lightweight HA test shims or while the integration is loading.
+        diagnostics = getattr(self.hass, "data", {}).get(DOMAIN, {}).get("voice_diagnostics")
         if diagnostics is not None:
             diagnostics.record("wakeword", backend="android_" + origin,
                                device_id=identifier, status=status, reason=reason)
