@@ -1,5 +1,61 @@
 """Read-only audit of TAFA Home Assistant conversation sentence triggers."""
 from pathlib import Path
+import re
+
+_ENTITY_REF = re.compile(
+    r"\b(?:states|state_attr|is_state)\s*\(\s*['\"]"
+    r"((?:sensor|binary_sensor|input_number|input_boolean|input_select|counter|number|select)\.[a-z0-9_]+)['\"]"
+    r"|\bstates\.((?:sensor|binary_sensor|input_number|input_boolean|input_select|counter|number|select)\.[a-z0-9_]+)"
+)
+
+
+def source_candidates(automation, trigger_id):
+    """Read literal HA source names only from the chosen trigger's action branch.
+
+    These are hints, not equivalent replacements or permission grants.
+    """
+    if not isinstance(trigger_id, str) or not trigger_id:
+        return []
+    actions = automation.get("actions", automation.get("action", []))
+    found = []
+
+    def visit(node, depth=0, matched=False):
+        if depth > 16 or len(found) >= 12:
+            return
+        if isinstance(node, str) and matched:
+            for hit in _ENTITY_REF.finditer(node[:5000]):
+                entity = hit.group(1) or hit.group(2)
+                if entity not in found:
+                    found.append(entity)
+                    if len(found) >= 12:
+                        return
+        elif isinstance(node, list):
+            for child in node[:150]:
+                visit(child, depth+1, matched)
+        elif isinstance(node, dict):
+            branches = node.get("choose")
+            if isinstance(branches, list):
+                for choice in branches[:100]:
+                    if not isinstance(choice, dict):
+                        continue
+                    conditions = choice.get("conditions", [])
+                    if isinstance(conditions, dict):
+                        conditions = [conditions]
+                    matching = any(
+                        isinstance(c, dict) and c.get("condition") == "trigger"
+                        and trigger_id in (c.get("id") if isinstance(c.get("id"), list)
+                                           else [c.get("id")])
+                        for c in conditions
+                    ) if isinstance(conditions, list) else False
+                    if matching:
+                        visit(choice.get("sequence", []), depth+1, True)
+            for key, value in list(node.items())[:60]:
+                if key in ("choose", "conditions", "triggers", "trigger"):
+                    continue
+                visit(value, depth+1, matched)
+    visit(actions)
+    return found[:12]
+
 
 def analyse_legacy(automations, manager, expand_pattern, classify):
     groups = []
@@ -50,6 +106,8 @@ def analyse_legacy(automations, manager, expand_pattern, classify):
                 "status": ("custom_candidate" if custom == len(strings) else
                            "partial" if custom or built_in else "pending"),
                 "samples": strings[:3],
+                "source_candidates": source_candidates(auto, trig.get("id")),
+                "source_note": "Literal references only; equivalence not validated",
             })
             touched.add(str(auto.get("id", alias))[:80])
             if len(groups) >= 80:

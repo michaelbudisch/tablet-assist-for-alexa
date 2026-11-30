@@ -29,6 +29,19 @@ class LegacyAuditTests(unittest.TestCase):
         self.assertEqual(result["scope"],"read_only")
         self.assertEqual(result["deletions"],0)
 
+    def test_trigger_branch_sensor_source_hints_are_scoped(self):
+        actions=[{"choose":[
+            {"conditions":[{"condition":"trigger","id":"solar"}],
+             "sequence":[{"variables":{"reply":"{{ states('sensor.solar_power') }}"}}]},
+            {"conditions":[{"condition":"trigger","id":"preis"}],
+             "sequence":[{"variables":{"reply":"{{ states('sensor.current_tariff') }} / {{ states.sensor.next_tariff.state }}"}}]}
+        ]}]
+        self.assertEqual(mod.source_candidates({"actions":actions},"solar"),
+                         ["sensor.solar_power"])
+        self.assertEqual(mod.source_candidates({"actions":actions},"preis"),
+                         ["sensor.current_tariff","sensor.next_tariff"])
+        self.assertEqual(mod.source_candidates({"actions":actions},"unknown"),[])
+
     def test_unsupported_patterns_are_recorded(self):
         data=[{"alias":"TAFA Legacy","triggers":[
             {"trigger":"conversation","id":"x","command":["(unclosed","okay"]}]}]

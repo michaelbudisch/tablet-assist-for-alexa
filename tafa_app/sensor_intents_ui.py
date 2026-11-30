@@ -438,13 +438,19 @@ def render_panel(token, lang, csrf, entities, audit=None):
             matching = str(group.get("custom_patterns", 0)) + "/" + str(group.get("patterns", 0))
             builtins = str(group.get("builtin_candidates", 0))
             examples = ", ".join(str(s) for s in group.get("samples", [])[:3])
+            hints = ", ".join(str(s) for s in group.get("source_candidates", [])[:12])
             legacy += (
                 '<details class="work-card"><summary>' + esc(label) +
                 ' · ' + esc(matching) + t(" eigene Muster", " custom patterns") +
                 '</summary><p class="subtle">' + esc(group.get("automation")) +
                 ' · ' + esc(builtins) + t(
                     " mögliche TAFA-Leserouter-Treffer", " possible TAFA read-only matches") +
-                '</p><p class="subtle">' + esc(examples) + '</p></details>'
+                '</p><p class="subtle">' + esc(examples) + '</p>' +
+                ('<p class="subtle"><strong>' +
+                 t("HA-Quellhinweise (keine bestätigte Migration): ",
+                   "HA source hints (not a validated migration): ") +
+                 '</strong>' + esc(hints) + '</p>' if hints else '') +
+                '</details>'
             )
     legacy += '</section>'
     toolbar = (
