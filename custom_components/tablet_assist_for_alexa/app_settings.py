@@ -38,7 +38,7 @@ def parse_settings(raw, registry):
     if variant not in ("default", *map(str, range(1, 10))):
         raise ValueError("Invalid voice variant")
     result["voice_variant"] = variant
-    for key in ("chime", "reminders_enabled", "learning_enabled"):
+    for key in ("chime", "reminders_enabled", "learning_enabled", "allow_user_tablet_settings"):
         value = raw.get(key, False)
         if not isinstance(value, bool):
             raise ValueError("Expected bool for " + key)

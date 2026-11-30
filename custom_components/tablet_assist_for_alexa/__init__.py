@@ -12,12 +12,12 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers import config_validation as cv
 from homeassistant.components.http import StaticPathConfig
-from homeassistant.components import panel_custom, frontend
 
 from .const import DOMAIN, ROOMS, settings
 from .app_settings import async_sync_from_app
 from .device_admin_ws import device_admin_command
 from .device_settings_ws import device_settings_subscribe
+from .tablet_settings_access import tablet_settings_access
 from .visual_ws import visual_subscribe, visual_identity
 from .ambient_profiles_ws import ambient_profiles_command
 from .ring_notice_ws import ring_notice_subscribe
@@ -70,6 +70,7 @@ async def async_setup(hass: HomeAssistant, config):
     websocket_api.async_register_command(hass, device_admin_command)
     websocket_api.async_register_command(hass, automatic_notice_targets_command)
     websocket_api.async_register_command(hass, device_settings_subscribe)
+    websocket_api.async_register_command(hass, tablet_settings_access)
     websocket_api.async_register_command(hass, visual_subscribe)
     websocket_api.async_register_command(hass, visual_identity)
     websocket_api.async_register_command(hass, ambient_profiles_command)
@@ -228,23 +229,8 @@ async def async_setup_entry(hass, entry):
     await hass.config_entries.async_forward_entry_setups(entry, active_platforms)
     hass.services.async_register(DOMAIN, "announce", announce, schema=ANNOUNCE_SCHEMA)
     register_tafa_modules(hass, entry)
-    # The Supervisor Ingress remains admin-only. This separate native HA panel
-    # is intentionally available to all authenticated users, but reads/writes
-    # only devices owned by their HA user (enforced by WakeDeviceView).
-    # In contrast, App infrastructure settings and cross-device pairing
-    # continue to require admin authorization.
-    if not hass.data.setdefault(DOMAIN, {}).get("_tablet_settings_panel_registered"):
-        await panel_custom.async_register_panel(
-            hass=hass,
-            frontend_url_path="tafa-tablet",
-            webcomponent_name="tafa-tablet-settings-card",
-            module_url="/tablet_assist_for_alexa/tablet_settings.js?v=0.5.24",
-            sidebar_title="TAFA Tablet-Einstellungen",
-            sidebar_icon="mdi:tablet-dashboard",
-            require_admin=False,
-            embed_iframe=False,
-        )
-        hass.data[DOMAIN]["_tablet_settings_panel_registered"] = True
+    # Tablet settings are embedded into the existing TAFA dashboard, never
+    # a second Home Assistant sidebar or a non-admin Supervisor Ingress.
     await reminders.load()
     entry.async_on_unload(entry.add_update_listener(_reload))
     return True
@@ -272,6 +258,4 @@ async def async_unload_entry(hass, entry):
         hass.services.async_remove(DOMAIN, "announce")
         hass.data.get(DOMAIN, {}).pop("infobox_profiles", None)
         unregister_tafa_modules(hass)
-        if hass.data.get(DOMAIN, {}).pop("_tablet_settings_panel_registered", False):
-            frontend.async_remove_panel(hass, "tafa-tablet", warn_if_unknown=False)
     return ok
