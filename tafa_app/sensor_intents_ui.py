@@ -439,6 +439,15 @@ def render_panel(token, lang, csrf, entities, audit=None):
             builtins = str(group.get("builtin_candidates", 0))
             examples = ", ".join(str(s) for s in group.get("samples", [])[:3])
             hints = ", ".join(str(s) for s in group.get("source_candidates", [])[:12])
+            behavior = group.get("behavior_hints")
+            behavior = behavior if isinstance(behavior, dict) else {}
+            flags = []
+            if behavior.get("conditional_reply"):
+                flags.append(t("Bedingte Antwort", "Conditional reply"))
+            if behavior.get("numeric_comparison"):
+                flags.append(t("Zahlenvergleich – Helfer prüfen", "Numeric comparison – check helper"))
+            if behavior.get("visual_script"):
+                flags.append(t("Infobox über HA-Skript", "Visual output via HA script"))
             legacy += (
                 '<details class="work-card"><summary>' + esc(label) +
                 ' · ' + esc(matching) + t(" eigene Muster", " custom patterns") +
@@ -450,6 +459,9 @@ def render_panel(token, lang, csrf, entities, audit=None):
                  t("HA-Quellhinweise (keine bestätigte Migration): ",
                    "HA source hints (not a validated migration): ") +
                  '</strong>' + esc(hints) + '</p>' if hints else '') +
+                ('<p class="intent-warning">' +
+                 t("Verhalten vor Migration vergleichen: ", "Compare behavior before migration: ") +
+                 esc(" · ".join(flags)) + '</p>' if flags else '') +
                 '</details>'
             )
     legacy += '</section>'

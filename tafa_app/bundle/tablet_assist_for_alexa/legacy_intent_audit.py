@@ -57,6 +57,69 @@ def source_candidates(automation, trigger_id):
     return found[:12]
 
 
+def branch_behavior_hints(automation, trigger_id):
+    """Read-only flags for branch-specific reply logic; never expose templates."""
+    flags = {"conditional_reply": False, "numeric_comparison": False,
+             "visual_script": False}
+    if not isinstance(trigger_id, str) or not trigger_id:
+        return flags
+    sequences = []
+    actions = automation.get("actions", automation.get("action", []))
+
+    def visit(node, depth=0):
+        if depth > 16 or len(sequences) >= 12:
+            return
+        if isinstance(node, list):
+            for item in node[:150]:
+                visit(item, depth + 1)
+        elif isinstance(node, dict):
+            for choice in node.get("choose", []) if isinstance(node.get("choose"), list) else []:
+                if not isinstance(choice, dict):
+                    continue
+                conditions = choice.get("conditions", [])
+                if isinstance(conditions, dict):
+                    conditions = [conditions]
+                if not isinstance(conditions, list):
+                    continue
+                matched = False
+                for condition in conditions:
+                    if not isinstance(condition, dict) or condition.get("condition") != "trigger":
+                        continue
+                    ids = condition.get("id")
+                    ids = ids if isinstance(ids, list) else [ids]
+                    if trigger_id in ids:
+                        matched = True
+                        break
+                if matched:
+                    sequences.append(choice.get("sequence", []))
+            for key, value in list(node.items())[:60]:
+                if key not in ("choose", "conditions", "trigger", "triggers"):
+                    visit(value, depth + 1)
+    visit(actions)
+
+    # This string exists only during analysis: return booleans, not action data,
+    # user-authored text, Jinja templates, service parameters or secrets.
+    def strings(node, depth=0):
+        if depth > 16:
+            return []
+        if isinstance(node, str):
+            return [node[:5000]]
+        if isinstance(node, list):
+            return [part for item in node[:150] for part in strings(item, depth + 1)]
+        if isinstance(node, dict):
+            return [str(key)[:100] for key in list(node)[:60]] + [
+                part for value in list(node.values())[:60]
+                for part in strings(value, depth + 1)]
+        return []
+
+    text = " ".join(part for sequence in sequences for part in strings(sequence))[:50000]
+    flags["conditional_reply"] = bool(re.search(r"{%\s*(?:if|elif|for)\b", text))
+    flags["numeric_comparison"] = bool(re.search(
+        r"\b[a-zA-Z_]\w*\s*(?:[<>]=?)\s*[-+]?\d+(?:\.\d+)?\b", text))
+    flags["visual_script"] = "script.tafa_visual_antwort_anzeigen" in text
+    return flags
+
+
 def analyse_legacy(automations, manager, expand_pattern, classify):
     groups = []
     touched = set()
@@ -107,6 +170,7 @@ def analyse_legacy(automations, manager, expand_pattern, classify):
                            "partial" if custom or built_in else "pending"),
                 "samples": strings[:3],
                 "source_candidates": source_candidates(auto, trig.get("id")),
+                "behavior_hints": branch_behavior_hints(auto, trig.get("id")),
                 "source_note": "Literal references only; equivalence not validated",
             })
             touched.add(str(auto.get("id", alias))[:80])

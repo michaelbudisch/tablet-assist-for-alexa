@@ -42,6 +42,32 @@ class LegacyAuditTests(unittest.TestCase):
                          ["sensor.current_tariff","sensor.next_tariff"])
         self.assertEqual(mod.source_candidates({"actions":actions},"unknown"),[])
 
+    def test_behavior_hints_only_from_matching_trigger_and_no_action_text(self):
+        automation = {"actions":[{"choose":[
+            {"conditions":[{"condition":"trigger","id":"solar"}],
+             "sequence":[{"variables":{"reply":"{% if p>99 %}secret{% endif %}"}}]},
+            {"conditions":[{"condition":"trigger","id":"waschmaschine"}],
+             "sequence":[
+                 {"variables":{"reply":"{% set p=states('sensor.washer_power')|float(none) %}{% if p is none %}N/A{% elif p>2 %}Working{% else %}Idle{% endif %}"}},
+                 {"set_conversation_response":"{{ reply }}"},
+                 {"action":"script.turn_on","target":{"entity_id":"script.tafa_visual_antwort_anzeigen"}}]},
+        ]}]}
+        result = mod.branch_behavior_hints(automation, "waschmaschine")
+        self.assertEqual(result, {"conditional_reply":True, "numeric_comparison":True,
+                                  "visual_script":True})
+        self.assertEqual(mod.branch_behavior_hints(automation, "solar")["visual_script"],False)
+        self.assertEqual(mod.branch_behavior_hints(automation, "unknown"),
+                         {"conditional_reply":False, "numeric_comparison":False,
+                          "visual_script":False})
+        self.assertNotIn("secret", str(result))
+        group = mod.analyse_legacy(
+            [{"alias":"TAFA Hausdaten","triggers":[{"trigger":"conversation",
+              "id":"waschmaschine","command":["wie hoch ist die Leistung der Waschmaschine"]}],
+              **automation}],
+            SimpleNamespace(index={}), lambda s:(s.casefold(),), lambda _:None)
+        self.assertTrue(group["groups"][0]["behavior_hints"]["numeric_comparison"])
+
+
     def test_unsupported_patterns_are_recorded(self):
         data=[{"alias":"TAFA Legacy","triggers":[
             {"trigger":"conversation","id":"x","command":["(unclosed","okay"]}]}]

@@ -27,3 +27,20 @@ durchführen, Darstellung auf den Geräten testen, den bisherigen
 Automationszustand sichern, erst danach genau diese Gruppe deaktivieren.
 Diese Analyse erstellt keine Helfer, führt keine Aktionen aus und ändert
 keine Automationen.
+
+## Verhalten der alten Antwort erkennen
+
+Die Gruppenübersicht meldet jetzt zusätzlich **nur strukturelle Hinweise** pro
+Trigger-Zweig: bedingte Antworten (Jinja `if/elif/for`), numerische
+Vergleiche und die Verwendung des bisherigen visuellen
+`script.tafa_visual_antwort_anzeigen`. Die Erkennung ist begrenzt; eine
+nicht markierte Gruppe ist **nicht** automatisch migrationsreif.
+Die Vorlagen selbst, gesprochenen Texte und Aktionsparameter werden nicht
+an das Dashboard zurückgegeben.
+
+**Beispiel Waschmaschine (privates System am 30.11.2026):** Die alte Gruppe
+verwendet `sensor.badezimmer_waschmaschine_leistung`, behandelt fehlende
+Werte gesondert, unterscheidet bei `> 2 W` zwischen vermutlich inaktiv und
+höherem Verbrauch und ruft das visuelle Antwortskript auf. Ein einfacher
+Sensor-Intent mit `{wert}` allein wäre daher noch keine gleichwertige
+Migration. Siehe [Waschmaschinen-Migrationsplan](washer-migration.de.md).
