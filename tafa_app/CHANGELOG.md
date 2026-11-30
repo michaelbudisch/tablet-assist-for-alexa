@@ -1,3 +1,11 @@
+## 0.4.92
+
+- **Gleicher TAFA-Menüpunkt für normale Home-Assistant-Benutzer:** Das vorhandene Control Center ist über Supervisor Ingress sichtbar (`panel_admin: false`). Es entsteht kein zweites Dashboard oder Seitenmenü.
+- Die bereits bestehende Checkbox `allow_user_tablet_settings` wurde im Control Center präzisiert zu **„TAFA Control Center für normale Benutzer freigeben“**. Bei aktiviertem Haken dürfen normale HA-Benutzer alle TAFA-Control-Center-Funktionen nutzen, insbesondere neue Sprachbefehle und Intents anlegen. Der bereits gespeicherte Wert wird übernommen.
+- **Sicherheit:** Die App liest die vom Supervisor verifizierte `X-Remote-User-Id` und bestätigt den Benutzerstatus über Home Assistant, bevor sie eine HTTP-Seite oder einen API-Aufruf ausführt. Fehlende/ungültige Benutzerinformationen sperren den Zugriff. Bei deaktivierter Freigabe dürfen nur Administratoren hinein. Alle Funktionen, auch POST-Aktionen und Audio-APIs, folgen derselben Berechtigungsprüfung.
+- Die Freigabe ist bewusst weitreichend: Benutzer können innerhalb TAFA auch GPU-Verbindungen, Geräte, Hintergrunddienste und Installationsfunktionen bearbeiten. Sie macht das HA-Konto **nicht** zum HA-Administrator. Nur für vertrauenswürdige Konten aktivieren.
+- HA-Integration **0.5.24** bleibt unverändert. Nach App-Update die TAFA-App neu starten bzw. die aktualisierte Ingress-Ansicht öffnen; ein HA-Core-Neustart ist für diesen reinen App-Zugriffswechsel nicht vorgesehen.
+
 ## 0.4.91
 
 - Home-Assistant-Integration **0.5.24**: Sicherer Infobox-Vorlageneditor im Control Center unter **Funktionen & Datenquellen**. Titel (optional), Anzeigedauer 5–180 Sekunden und für Standard-Sensorboxen das Ein-/Ausblenden von Zusatzwerten sind zentral, dauerhaft und ohne Core-Neustart nach dem ersten Update editierbar.

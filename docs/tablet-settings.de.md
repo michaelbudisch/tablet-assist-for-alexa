@@ -1,55 +1,57 @@
-# TAFA – Tablet-Einstellungen für Benutzer
+# TAFA – Ein Control Center, auch für normale Benutzer
 
-Das bestehende TAFA Control Center unter **Apps → TAFA** bleibt mit
-`panel_admin: true` Administratoren vorbehalten. Seine Einstellungen
-werden weiterhin nur im Supervisor gespeichert und an die HA-Integration
-synchronisiert. **Es wird kein weiteres Seitenmenü und kein zweites
-TAFA-Einstellungsdashboard angelegt.**
+**Es gibt nur das bestehende TAFA Control Center (Apps → TAFA).**
+`panel_admin: false` macht denselben Ingress-Menüpunkt für angemeldete
+normale Home-Assistant-Benutzer sichtbar; eine zweite Seite oder ein
+zusätzliches Dashboard wird dafür **nicht** erstellt.
 
-## Eine Checkbox im vorhandenen Control Center
+## Freigabe über eine bestehende Checkbox
 
-Unter **Sprachassistent und KI → Tablet-Zugriff für Benutzer**:
+Im bisherigen **Sprachassistent und KI** unter **Zugriff auf das
+TAFA Control Center**:
 
-- **TAFA-Einstellungen für Benutzer erlauben** (Standard: aus)
-- Aktiv: Normale Home-Assistant-Benutzer können ihre *eigenen,
-  bereits zugeordneten Tablets* im bestehenden TAFA-Dashboard einstellen.
-- Inaktiv: Die Dashboard-Bedienung wird ausgeblendet und die neuen
-  Dashboard-spezifischen Schreibaufrufe werden vom HA-Backend verweigert.
-- Administratoren können eigene Tablet-Einstellungen weiter öffnen.
+- **TAFA Control Center für normale Benutzer freigeben**
+- Der interne Optionsschlüssel `allow_user_tablet_settings` bleibt
+  aus Gründen der Abwärtskompatibilität unverändert. Die bereits
+  gespeicherte Einstellung wird beim App-Update übernommen.
+- Haken **aus**: Alle Nutzer sehen eventuell den Sidebar-Eintrag,
+  aber die App verweigert normalen Benutzern jeden Zugriff. Admins
+  bleiben berechtigt.
+- Haken **an**: Jeder authentifizierte HA-Benutzer (auch normale
+  Tablet-Accounts) kann die vollständige bestehende Oberfläche nutzen,
+  insbesondere den Intent- und Sprachbefehlseditor.
 
-Die Option heißt intern `allow_user_tablet_settings` und wird durch
-die bestehenden App-Optionen sowie den administrativen
-`sync_app_configuration`-WebSocket an die Integration übertragen.
+**Wichtig:** Das ist eine umfassende **TAFA-Verwaltungsfreigabe**.
+Damit lassen sich ebenfalls TAFA-Verbindungen, Geräte, GPU/CPU-
+Einstellungen und Installationsaktionen verändern. Die Freigabe
+macht den Benutzer nicht zum allgemeinen HA-Administrator, aber
+Änderungen in TAFA können HA-Integrationen und Geräte beeinflussen.
+Aktiviere sie deshalb nur, wenn du allen normalen HA-Benutzern deines
+Hauses diese umfangreichen TAFA-Rechte geben möchtest.
 
-Der geschützte Befehl `tablet_assist_for_alexa/tablet_settings_access`
-prüft vor jeder Dashboard-Schreibaktion die Freigabe und die Besitzer-ID
-über den vorhandenen TAFA-Gerätecontroller. Änderungen an fremden
-Tablets, Raumkopplung, Benutzerverwaltung, Server/GPU und
-Integrationsoptionen sind auf diesem Weg nicht möglich.
+## Sicherheitsprüfung
 
-**Abgrenzung:** Die Checkbox steuert die zusätzliche Bedienung im
-TAFA-Dashboard. Sie deaktiviert **nicht** die bisherige native
-Android-Device-Bridge-Konfiguration oder die im Hintergrund
-verwendeten besitzergebundenen Ambient-Lesezugriffe. So bleiben
-bestehende Wakeword-, Mikrofon- und Annäherungsfunktionen unverändert.
+Home Assistant authentifiziert die Ingress-Session. Der Supervisor
+entfernt eingehende `X-Remote-User-Id`-Header und fügt die
+vertrauenswürdige Kennung des angemeldeten HA-Benutzers hinzu. TAFA
+nimmt diese Kennung **nur** vom Supervisor-Ingress-Peer
+`172.30.32.2` entgegen, prüft den aktiven Benutzer und seine
+Administratorgruppe gegen die HA-Benutzerverwaltung und kontrolliert
+die App-Freigabe serverseitig. Fehlt die Kennung, ist sie ungültig,
+ist die Benutzerverwaltung nicht erreichbar oder ist die Freigabe
+aus, scheitert der Zugriff (außer für verifizierte Admins).
+Jede GET- und POST-Anfrage wird geprüft; eine versteckte Schaltfläche
+allein ist **keine** Zugriffskontrolle.
 
-## Vorhandene private Installation
+Die Schleife `127.0.0.1` bleibt nur für interne App-Prozesse
+erreichbar. Sie darf nicht nach außen weitergeleitet werden.
 
-Am 30.11.2026 wurde das versehentlich zusätzlich erstellte
-Lovelace-Dashboard `/tafa-tablet-einstellungen` wieder entfernt.
-Das private Dashboard verwendet im bisherigen TAFA-Bereich eine
-eingebettete Tablet-Einstellungs-Karte. Das echte Freigabe-Flag wird
-erst mit der Installation von App und Integration aus diesem
-Entwicklungsbranch verfügbar. Kein stiller Wechsel des laufenden
-App-Backends und keine Berechtigungsausweitung vor der Freigabe.
+## Installation
 
-## Akzeptanztests
-
-1. Admin sieht und speichert die Checkbox im Control Center.
-2. Nichtadmin ohne Freigabe sieht keine Tablet-Einstellungen; ein
-   WebSocket-Schreibaufruf wird verweigert.
-3. Nichtadmin mit Freigabe sieht ausschließlich das eigene Tablet.
-4. Zugriff auf fremde Tablet-ID sowie `room` und Adminaktionen wird
-   vom HA-Backend zurückgewiesen.
-5. Native Device Bridge, Ambient-Lesezugriffe und Audio bleiben bei
-   ausgeschalteter Checkbox funktionsfähig.
+- TAFA App auf **0.4.92** aktualisieren. Die HA-Integration bleibt
+  auf **0.5.24**; ein HA-Core-Neustart ist für diese Änderung nicht
+  erforderlich.
+- Einmal über ein normales Tablet-Konto das bisherige **Apps → TAFA**
+  öffnen und das Control Center samt Intent-Editor testen.
+- Mit deaktiviertem Haken prüfen, dass ein Nichtadmin keine
+  GET-/POST-Funktion des Control Centers erreicht.

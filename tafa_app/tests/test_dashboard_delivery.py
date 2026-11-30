@@ -131,7 +131,7 @@ class DashboardDelivery(unittest.TestCase):
     def test_no_extra_sidebar_panel_is_created(self):
         src=(HA/"__init__.py").read_text()
         addon=(ROOT/"tafa_app"/"config.yaml").read_text()
-        self.assertIn("panel_admin: true",addon)
+        self.assertIn("panel_admin: false",addon)
         self.assertNotIn('sidebar_title="TAFA Dashboard"',src)
         self.assertNotIn("async_register_panel(",src)
         self.assertNotIn("frontend_url_path",src)

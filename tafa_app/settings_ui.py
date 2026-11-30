@@ -159,10 +159,10 @@ def render_settings_form(options, wyoming, lang, csrf, note, checks=None, latest
 {field("family_name_child",t("Name Kind (optional)", "Child name (optional)"))}
 <p class="muted">{t("Namen werden zentral in TAFA gespeichert; bestehende Begrüßungsregeln bleiben erhalten.", "Names are stored centrally in TAFA; existing greeting rules remain unchanged.")}</p>
 </details>
-<details><summary>7 · {t("Tablet-Zugriff für Benutzer", "Tablet settings for users")}</summary>
-{check("allow_user_tablet_settings",t("TAFA-Einstellungen für Benutzer erlauben", "Allow TAFA settings for users"))}
-<p class="muted">{t("Die Freigabe betrifft nur Einstellungen des eigenen Tablets im bestehenden TAFA-Dashboard. GPU, Integrationen, andere Geräte und Benutzerverwaltung bleiben geschützt. Die TAFA-App im Supervisor bleibt für Administratoren.",
-"Only the user's own tablet can be configured from the existing TAFA dashboard. GPU, integrations, other tablets and user management stay protected. Supervisor TAFA remains admin-only.")}</p>
+<details><summary>7 · {t("Zugriff auf das TAFA Control Center", "TAFA Control Center access")}</summary>
+{check("allow_user_tablet_settings",t("TAFA Control Center für normale Benutzer freigeben", "Allow regular users to access TAFA Control Center"))}
+<p class="muted">{t("Mit dieser Freigabe dürfen alle angemeldeten normalen Home-Assistant-Benutzer dasselbe Control Center öffnen und bearbeiten, einschließlich Sprachbefehlen, Intents, Geräteverwaltung, GPU-Verbindungen und Installationsfunktionen. Das verleiht umfangreiche TAFA-Verwaltungsrechte, aber keine allgemeinen Home-Assistant-Administratorrechte. Nur für vertrauenswürdige Benutzer aktivieren. Der bisherige Schalterwert bleibt erhalten.",
+"When enabled, all signed-in regular Home Assistant users can use the same Control Center, including intents, devices, GPU connections and installation actions. This grants extensive TAFA management rights, but not general Home Assistant administrator status. Enable only for trusted users. The previous checkbox value is preserved.")}</p>
 </details>
 <p class="muted">{t("Die Felder werden geprüft und andere TAFA-Einstellungen bleiben erhalten. Änderungen werden automatisch übernommen; ein neu installiertes HA-Backend kann einen Core-Neustart erfordern.",
 "Fields are checked and unrelated TAFA settings are preserved. Changes apply automatically; a new HA backend may require a Core restart.")}</p>

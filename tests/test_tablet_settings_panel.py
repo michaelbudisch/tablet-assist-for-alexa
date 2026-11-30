@@ -8,10 +8,10 @@ BUNDLE = ROOT / "tafa_app" / "bundle" / "tablet_assist_for_alexa"
 
 
 class TabletSettingsTests(unittest.TestCase):
-    def test_full_control_center_remains_admin_only(self):
+    def test_control_center_uses_verified_user_access(self):
         manifest = (ROOT / "tafa_app" / "config.yaml").read_text()
         init = (PACKAGE / "__init__.py").read_text()
-        self.assertIn("panel_admin: true", manifest)
+        self.assertIn("panel_admin: false", manifest)
         self.assertIn("allow_user_tablet_settings: false", manifest)
         self.assertIn("allow_user_tablet_settings: bool", manifest)
         self.assertNotIn("async_register_panel(", init)

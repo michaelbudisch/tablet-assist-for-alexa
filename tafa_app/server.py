@@ -29,6 +29,7 @@ from speech_source import (choose as choose_speech_source,
 from model_store import inventory as local_model_inventory, remove_local_models
 from wyoming_picker import discover_wyoming_stt, save_wyoming_selection
 from settings_ui import render_settings_form, save_settings_form, render_connection_form, save_connection_form
+from ingress_permissions import ingress_allowed
 from endpoint_checks import assess_endpoints, recent_stt_backend
 from connection_probes import probe_connection, ADDRESS_FIELDS
 from control_center_view import render_dashboard
@@ -60,7 +61,7 @@ FINALIZER_LOCK=threading.Lock()
 SETUP_GENERATION=0
 CPU_THREAD=None
 FINALIZER_THREAD=None
-APP_VERSION="0.4.91"
+APP_VERSION="0.4.92"
 
 def _json_url(url,token="",timeout=2):
     hdr={"Authorization":"Bearer "+token} if token else {}
@@ -576,8 +577,14 @@ def display(message="",lang="de",default_tab="overview",review=None,audit=None,i
 
 class Handler(BaseHTTPRequestHandler):
     def allowed(self):
-        # Only the HA Supervisor ingress proxy or container-local health probes.
-        return self.client_address[0] in ("172.30.32.2","127.0.0.1","::1")
+        # Check the ingress-authenticated HA user on *every* HTTP request,
+        # including assets, voice APIs and all POST actions. The Supervisor
+        # removes user-supplied identity headers before forwarding requests.
+        return ingress_allowed(
+            self.client_address[0],
+            self.headers.get("X-Remote-User-Id", ""),
+            TOKEN,
+        )
     def respond(self,body,status_code=200):
         content=body.encode("utf-8")
         self.send_response(status_code)
