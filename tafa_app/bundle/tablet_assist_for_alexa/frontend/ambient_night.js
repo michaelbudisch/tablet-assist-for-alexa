@@ -788,8 +788,10 @@ import {subscribeOwnAmbientProfile} from './ambient_profiles_client.js?v=0.5.3';
       try{
         const stop=await subscribeTafaVisual(card.h,data=>{
           if(active.get(card)!==s)return;
+          const incoming=Number(data.seconds);
           const configured=Number(card.cfg?.presentation?.infoSeconds);
-          const seconds=Number.isFinite(configured)&&configured>=5&&configured<=180?configured:30;
+          const seconds=Number.isFinite(incoming)&&incoming>=5&&incoming<=180?incoming:
+            Number.isFinite(configured)&&configured>=5&&configured<=180?configured:30;
           show(card,{...data,title:data.title||data.topic||"TAFA Antwort",message:data.reply,seconds});
         },{binding:binding||null});
         if(active.get(card)!==s||s.visualToken!==token||card.h?.connection!==connection)stop?.();
