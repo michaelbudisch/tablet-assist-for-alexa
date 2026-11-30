@@ -43,10 +43,23 @@ async def perform_device_admin(hass, user, msg):
                                         data["room_cameras"].store.fresh(name)),
                   **transport.status(owner)}
                  for name, owner in transport.rooms.items()]
+        greetings = data.get("room_greetings")
         return {"users": sorted(users, key=lambda u: u["name"].casefold()),
                 "devices": sorted(devices, key=lambda d: (d["room"].casefold(), d["device_id"])),
                 "rooms": sorted(rooms, key=lambda r: r["room"]),
-                "areas": sorted(areas, key=lambda a: a["name"].casefold())}
+                "areas": sorted(areas, key=lambda a: a["name"].casefold()),
+                "greetings": greetings.public() if greetings else {}}
+    if action in ("greeting_configure", "greeting_test"):
+        identifier = msg.get("device_id")
+        if not isinstance(identifier, str) or not DEVICE_ID.fullmatch(identifier):
+            raise ValueError("Invalid tablet ID")
+        greetings = data.get("room_greetings")
+        if not greetings:
+            raise RuntimeError("Greeting service not ready")
+        if action == "greeting_configure":
+            return {"device_id": identifier, "greeting": await greetings.configure(
+                identifier, msg.get("settings"))}
+        return {"device_id": identifier, "test": await greetings.test(identifier, user)}
     if action == "assign_area":
         # HA Areas are grouping metadata; audio/camera connections remain
         # isolated by the owning non-admin HA principal and their unique route.
@@ -321,7 +334,7 @@ async def perform_device_admin(hass, user, msg):
 @websocket_api.websocket_command({
     vol.Required("type"): COMMAND,
     vol.Required("action"): vol.In(("list", "create", "pair", "assign_area", "configure", "camera", "camera_setup", "camera_diagnostics", "migrate_legacy_vision",
-                        "unpair", "delete_device", "delete_room")),
+                        "unpair", "delete_device", "delete_room", "greeting_configure", "greeting_test")),
     vol.Optional("room"): str,
     vol.Optional("area_id"): str,
     vol.Optional("confirm_move"): bool,

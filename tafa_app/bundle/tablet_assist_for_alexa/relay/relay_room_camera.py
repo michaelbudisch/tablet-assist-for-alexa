@@ -65,6 +65,9 @@ class RoomCameraHub:
     def notify(self, room):
         for listener in tuple(self.listeners.get(room, ())):
             listener()
+        greetings = self.hass.data.get(DOMAIN, {}).get("room_greetings")
+        if greetings is not None:
+            greetings.on_frame(room)
 
     @callback
     def sync(self):

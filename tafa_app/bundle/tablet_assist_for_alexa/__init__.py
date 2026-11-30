@@ -224,6 +224,14 @@ async def async_setup_entry(hass, entry):
     from .relay.relay_camera import async_setup as setup_relay_camera
     await setup_relay_camera(hass, entry)
     data["relay_camera_started"] = True
+    # One opt-in greeting controller for all paired tablets. It reuses the
+    # existing Vision event and tablet room audio transport; no new menu.
+    from .room_greetings import RoomGreetings
+    from .relay.relay_proactive import DETECTION_EVENT
+    greetings = RoomGreetings(hass, entry, data["room_audio"])
+    await greetings.setup()
+    data["room_greetings"] = greetings
+    entry.async_on_unload(hass.bus.async_listen(DETECTION_EVENT, greetings.on_event))
     active_platforms = PLATFORMS
     data.setdefault("active_platforms", {})[entry.entry_id] = active_platforms
     await hass.config_entries.async_forward_entry_setups(entry, active_platforms)
@@ -243,6 +251,9 @@ async def async_unload_entry(hass, entry):
         entry.entry_id, PLATFORMS)
     ok = await hass.config_entries.async_unload_platforms(entry, active_platforms)
     if ok:
+        greetings = hass.data.get(DOMAIN, {}).pop("room_greetings", None)
+        if greetings is not None:
+            greetings.close()
         if hass.data.get(DOMAIN, {}).pop("relay_started", False):
             from .relay.relay_room_adapter import unload_room_audio
             from .relay.relay_wake_devices import unload_wake_devices

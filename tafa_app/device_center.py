@@ -34,13 +34,15 @@ def read_device_data():
                 raise ValueError("Invalid TAFA " + key)
         if not isinstance(result.get("areas"), list):
             result["areas"] = []
+        if not isinstance(result.get("greetings"), dict):
+            result["greetings"] = {}
         return {**result, "error": "", "room_error": ""}
     except Exception as exc:
         # Do not leak tokens, URLs or server exception messages into the UI.
         detail = (str(exc) if isinstance(exc, RuntimeError)
                   and str(exc).startswith("TAFA WebSocket: ")
                   else type(exc).__name__)
-        return {"devices": [], "rooms": [], "users": [], "areas": [],
+        return {"devices": [], "rooms": [], "users": [], "areas": [], "greetings": {},
                 "error": detail, "room_error": detail}
 
 
@@ -150,6 +152,58 @@ def set_room_camera(fields):
     enabled = raw == "true"
     ws_call("camera", room=room, user_id=user_id, camera_enabled=enabled)
     return "Kamera für Raum aktiviert." if enabled else "Kamera für Raum deaktiviert."
+
+
+def greeting_update(fields):
+    """Update one paired tablet's greeting without changing its camera consent."""
+    identifier = fields.get("device_id", [""])[0]
+    if not DEVICE_ID.fullmatch(identifier):
+        raise ValueError("Invalid greeting tablet")
+    settings = {}
+    for key in ("enabled", "personal_names", "weather"):
+        value = fields.get(key, [""])[0]
+        if value not in ("true", "false"):
+            raise ValueError("Invalid greeting switch")
+        settings[key] = value == "true"
+    for key in ("start", "end"):
+        value = fields.get(key, [""])[0]
+        if not re.fullmatch(r"(?:[01][0-9]|2[0-3]):[0-5][0-9]", value):
+            raise ValueError("Invalid greeting time")
+        settings[key] = value
+    if settings["start"] == settings["end"]:
+        raise ValueError("Invalid greeting time window")
+    count = fields.get("max_per_day", [""])[0]
+    if count not in ("1", "2", "3"):
+        raise ValueError("Invalid daily greeting count")
+    settings["max_per_day"] = int(count)
+    ws_call("greeting_configure", device_id=identifier, settings=settings)
+    return "Multiroom-Begrüßung für dieses Tablet gespeichert."
+
+
+def greeting_test(fields):
+    """One explicit, admin-requested, live-camera Vision+audio test."""
+    identifier = fields.get("device_id", [""])[0]
+    if not DEVICE_ID.fullmatch(identifier):
+        raise ValueError("Invalid greeting tablet")
+    result = ws_call("greeting_test", device_id=identifier)
+    code = (result.get("test") or {}).get("status", "unknown")
+    messages = {
+        "accepted": "Testbegrüßung an dieses Tablet übergeben (ohne Tageszähler).",
+        "camera_disabled": "Tablet-Kamera ist im Multiroom noch nicht freigegeben.",
+        "no_fresh_motion": "Kein aktuelles Kamerabild vorhanden. Kamera am Tablet starten.",
+        "uncertain": "Bildauswertung nicht eindeutig. Keine Begrüßung versendet.",
+        "empty": "Keine Person erkannt. Keine Begrüßung versendet.",
+        "no_match": "Keine passende Erkennungskategorie. Keine Begrüßung.",
+        "audio_not_ready": "Tablet-Audio noch nicht bereit. Keine Begrüßung angenommen.",
+        "audio_unavailable": "Tablet-Audio ist aktuell nicht erreichbar.",
+        "vision_unavailable": "KI-Bildauswertung gerade nicht erreichbar.",
+        "worker_unavailable": "GPU-Worker ist nicht erreichbar.",
+        "worker_update_required": "GPU-Worker muss aktualisiert werden.",
+        "cooldown": "Bildanalyse in der Sperrzeit. Erneut nach kurzer Pause testen.",
+        "busy": "Bildanalyse läuft bereits. Erneut nach kurzer Pause testen.",
+        "audio_timeout": "Wiedergabe-Rückmeldung nicht rechtzeitig erhalten.",
+    }
+    return messages.get(code, "Begrüßungstest: " + str(code)[:36])
 
 
 def remove_device(fields):
@@ -358,6 +412,61 @@ def render_device_center(lang, csrf, state):
                  t("Noch keine Home-Assistant-Räume verfügbar. Lege sie zuerst unter Einstellungen → Bereiche an.",
                    "No Home Assistant areas available. Create one in Settings → Areas first.") +
                  '</p>' if not area_names else "")
+    # Each tablet has its own persistent daily state; never share a marker
+    # across devices or infer that the old Büro entity ID is a room binding.
+    raw_greetings = state.get("greetings") if isinstance(state.get("greetings"), dict) else {}
+    greeting_cards = []
+    for device in devices:
+        if not isinstance(device, dict) or not DEVICE_ID.fullmatch(str(device.get("device_id", ""))):
+            continue
+        did = device["device_id"]
+        entry = raw_greetings.get(did) if isinstance(raw_greetings.get(did), dict) else {}
+        values = entry.get("settings") if isinstance(entry.get("settings"), dict) else {}
+        defaults = {"enabled": False, "start": "06:00", "end": "10:00",
+                    "max_per_day": 1, "personal_names": True, "weather": True}
+        values = {**defaults, **values}
+        title = device.get("room") or "TAFA Tablet"
+        route = entry.get("room") if isinstance(entry.get("room"), str) else ""
+        camera = entry.get("camera_online") is True
+        def choice(field, options):
+            return "".join(f'<option value="{h(v)}"{" selected" if str(values[field]).lower() == str(v).lower() else ""}>{h(label)}</option>'
+                           for v,label in options)
+        boolean_options = [(False, t("Aus", "Off")), (True, t("An", "On"))]
+        count_options = [(1, "1"), (2, "2"), (3, "3")]
+        last = entry.get("last_date") or "—"
+        greeted = entry.get("today_count", 0)
+        status = (entry.get("status") or {}).get("status", "idle") if isinstance(entry.get("status"), dict) else "idle"
+        greeting_cards.append(
+            '<article class="tafa-greeting-card">'
+            f'<header><strong>{h(title)}</strong><small>{h(area_names.get(bound.get(did), bound.get(did, t("Ohne Raum", "Unpaired"))))}</small></header>'
+            f'<p class="subtle">{t("Kamera", "Camera")}: {t("Online", "Online") if camera else t("Noch kein aktuelles Bild", "No live frame")}; '
+            f'{t("Heute", "Today")}: {h(greeted)} / {h(values["max_per_day"])}; '
+            f'{t("Letzte erfolgreiche Übergabe", "Last accepted delivery")}: {h(last)}; '
+            f'Status: {h(status)}</p>'
+            f'<form class="tafa-greeting-form" method="post" action="./">{hidden("greeting_update", did)}'
+            f'<label>{t("Begrüßung", "Greeting")}<select name="enabled">{choice("enabled",[(str(v).lower(), label) for v,label in boolean_options])}</select></label>'
+            f'<label>{t("Von", "From")}<input type="time" name="start" value="{h(values["start"])}" required></label>'
+            f'<label>{t("Bis", "Until")}<input type="time" name="end" value="{h(values["end"])}" required></label>'
+            f'<label>{t("Max. pro Tag", "Max. per day")}<select name="max_per_day">{choice("max_per_day",count_options)}</select></label>'
+            f'<label>{t("Familiennamen verwenden", "Use family names")}<select name="personal_names">{choice("personal_names",[(str(v).lower(), label) for v,label in boolean_options])}</select></label>'
+            f'<label>{t("Wetterhinweis", "Weather hint")}<select name="weather">{choice("weather",[(str(v).lower(), label) for v,label in boolean_options])}</select></label>'
+            f'<button class="btn btn-primary" type="submit">{t("Für dieses Tablet speichern", "Save for this tablet")}</button>'
+            '</form>'
+            f'<form method="post" action="./" class="tafa-greeting-test">{hidden("greeting_test", did)}'
+            f'<button class="btn btn-outline" type="submit"{" disabled" if not route or not camera else ""}>'
+            f'{t("Kamera & Begrüßung testen", "Test camera & greeting")}</button></form>'
+            '</article>'
+        )
+    greeting_panel = (
+        '<details class="work-card multiroom-panel tafa-greeting-panel" open>'
+        f'<summary>{t("KI-Morgenbegrüßung pro Tablet", "AI morning greeting per tablet")}</summary>'
+        '<p class="subtle">' + t(
+           "Je Tablet eigene Begrüßungszeiten und eigener Tageszähler. Die KI-Bildauswertung nutzt ausschließlich freigegebene Tablet-Kameras. Die Audioausgabe erfolgt auf dem jeweiligen Tablet gemäß dessen Audioeinstellung. Die Namen kommen zentral aus den HA-Helfern; Kategorien sind keine persönliche Gesichtserkennung.",
+           "Independent schedule and daily counter per tablet. Vision uses only opted-in tablet cameras. Audio is played on each tablet through its device audio settings. Names come from shared HA helpers; categories are not face identification.") + '</p>'
+        + ('<div class="tafa-greeting-grid">' + "".join(greeting_cards) + '</div>' if greeting_cards
+           else '<p class="subtle">' + t("Noch keine Tablets registriert.", "No registered tablets.") + '</p>')
+        + '</details>'
+    )
     guide = (
         '<p class="subtle">' +
         t("1. Raum in Home Assistant anlegen. 2. Jedes Tablet mit einem eigenen Nicht-Admin-HA-Konto verbinden. 3. Tabletname vergeben und gewünschten Raum auswählen. Mehrere Tablets dürfen denselben HA-Raum nutzen; ihre Sprach- und Kamerasitzungen bleiben getrennt.",
@@ -437,4 +546,4 @@ def render_device_center(lang, csrf, state):
           '</p>'
         + "".join(reset_controls) + '</details>'
     )
-    return notice + assignment_panel + advanced
+    return notice + assignment_panel + greeting_panel + advanced

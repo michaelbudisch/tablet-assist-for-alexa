@@ -1,3 +1,12 @@
+## 0.4.96
+
+- **HA-Integration 0.5.27:** Multiroom-Morgenbegrüßung wird als eigener aufklappbarer Abschnitt in der bestehenden Control-Center-Seite **„Geräte & Multiroom“** verwaltet. **Kein neuer Navigationspunkt.** Die Navigation kann auf schmalen Displays umbrechen statt horizontal zu scrollen.
+- Pro registriertem Tablet: separate Aktivierung, Uhrzeitfenster, bis zu drei Begrüßungen täglich, Wetterhinweis, Nutzung gemeinsamer HA-Familiennamen, unabhängiger Tagesmarker, Kamera-/Audio-Status und freiwilliger Live-Test. Der Tagesmarker wird nur bei vom Audio-Transport akzeptierter Ausgabe erhöht.
+- Die bereits freigegebene Tablet-Kamera liefert das Bild über den bestehenden GPU-Vision-Worker; keine Bilder, Gesichter, Erkennungsmerkmale oder Audioinhalte werden im Begrüßungsstatus gespeichert. Namen sind nur grobe Kategorienzuordnungen und keine Gesichtsidentität.
+- Die Begrüßung nutzt die vorhandene **raum- und tabletgebundene Audioausgabe**, samt lokal gewähltem Bluetooth-/Tablet-Ziel. Mehrere Tablets dürfen zum gleichen Home-Assistant-Bereich gehören, ihre Einstellungen bleiben an eindeutige Geräte-IDs gebunden. Der Sprachassistent und die Android Device Bridge benötigen dafür kein Update.
+- **Sicherer Übergang:** Neue Begrüßungen bleiben für jedes Tablet zunächst ausgeschaltet. Die vorhandene aktive Wohnzimmer-Automation bleibt während der Installation unverändert. Sie muss erst nach dem Aktivieren und Prüfen der neuen Wohnzimmer-Instanz abgeschaltet werden, damit keine doppelten Begrüßungen stattfinden.
+- Tests prüfen insbesondere Zeitfenster, getrennte Tageszähler, strenge Eingaben, Bild-Kategorie-Limit und die Einbettung in die bestehende Oberfläche.
+
 ## 0.4.95
 
 - HA-Integration 0.5.26 / Device Bridge 1.3.5 (Quellcode): Zentrale Tablet-Einstellungen im bestehenden Control Center erweitert. Pro Gerät werden intelligente Anschlussfragen (Anzahl und Antwortfenster), Audio/Bluetooth-Keep-Alive, Kameraintervall, Bewegung und Annäherung, Schwellwert/Nachlauf, Kameraseite, Anzeige, App-Sprache und Sprachdiagnose verwaltet.

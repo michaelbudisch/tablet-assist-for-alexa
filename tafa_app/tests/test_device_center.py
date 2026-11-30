@@ -202,6 +202,54 @@ class DeviceCenterTests(unittest.TestCase):
             panel.pair_device({"device_id": [ID], "room": ["buero"],
                 "user_id": ["user1"], "transfer_device": ["true"]})
 
+
+    def test_multiroom_greeting_saved_per_tablet_and_escapes(self):
+        first, second = "a"*32, "b"*32
+        state = {
+            "devices": [
+                {"device_id": first, "room": "Wohnzimmer <script>", "online": True},
+                {"device_id": second, "room": "Büro", "online": True}],
+            "rooms": [
+                {"room": "wohnzimmer", "wake_device_id": first, "user_id": "u1"},
+                {"room": "tafa_"+second, "wake_device_id": second, "user_id": "u2"}],
+            "greetings": {
+                first: {"room": "wohnzimmer", "camera_online": True,
+                        "last_date": "2026-11-28", "today_count": 1,
+                        "settings": {"enabled": True, "start": "06:00", "end": "10:00",
+                                     "max_per_day": 1, "personal_names": True, "weather": True},
+                        "status": {"status": "accepted"}},
+                second: {"room": "tafa_"+second, "camera_online": False,
+                         "settings": {"enabled": False, "start": "07:00", "end": "09:00",
+                                      "max_per_day": 2, "personal_names": False, "weather": False}}},
+            "areas": [{"area_id": "wohnzimmer", "name": "Wohnzimmer"},
+                      {"area_id": "buero", "name": "Büro"}],
+            "users": [],
+        }
+        html = panel.render_device_center("de", "token", state)
+        self.assertIn("KI-Morgenbegrüßung pro Tablet", html)
+        self.assertNotIn("<script>", html)
+        self.assertEqual(html.count('name="action" value="greeting_update"'), 2)
+        self.assertEqual(html.count('name="action" value="greeting_test"'), 2)
+        self.assertIn('name="start" value="06:00"', html)
+        self.assertNotIn("Neue Registerkarte", html)
+        with patch.object(panel, "ws_call", return_value={"greeting": {}}) as rpc:
+            fields={"device_id":[first], "enabled":["true"], "start":["06:00"],
+                    "end":["10:00"], "max_per_day":["1"], "weather":["true"],
+                    "personal_names":["true"]}
+            panel.greeting_update(fields)
+            self.assertEqual(rpc.call_args.args, ("greeting_configure",))
+            self.assertEqual(rpc.call_args.kwargs["device_id"], first)
+            self.assertEqual(rpc.call_args.kwargs["settings"]["max_per_day"], 1)
+        for key, bad in (("start", "25:90"), ("end", "06:00"), ("max_per_day", "0"),
+                         ("enabled", "yes")):
+            invalid = dict(fields)
+            invalid[key] = [bad]
+            with self.assertRaises(ValueError):
+                panel.greeting_update(invalid)
+        with patch.object(panel, "ws_call", return_value={"test":{"status":"accepted"}}) as rpc:
+            self.assertIn("übergeben", panel.greeting_test({"device_id":[first]}))
+            self.assertEqual(rpc.call_args.args, ("greeting_test",))
+
     def test_unavailable_backend_is_safe(self):
         with patch.object(panel, "ws_call", side_effect=OSError("secrets")):
             state = panel.read_device_data()

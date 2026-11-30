@@ -105,6 +105,7 @@ class Proactive:
         self.clients = {}
         self.pending = None
         self.last_attempt = None
+        self.room_scan_at = {}
         self.last = {"status": "idle"}
         self.greeted_date = None
         self.store = Store(self.hass, 1, DOMAIN + ".proactive." + relay.entry.entry_id)
@@ -167,7 +168,8 @@ class Proactive:
         if action == "check":
             if call.context.user_id:
                 await self.user(call.context, admin=True)
-            return await self.inspect(call.context, manual=data.get("manual", False), room=data.get("room", ""))
+            return await self.inspect(call.context, manual=data.get("manual", False), room=data.get("room", ""),
+                                      greeting_test=data.get("greeting_test", False))
         await self.user(call.context)
         client = data.get("client_id", "")
         if not isinstance(client, str) or not re.fullmatch(r"[a-zA-Z0-9_-]{8,80}", client):
@@ -241,7 +243,7 @@ class Proactive:
             text += " Möchtest du deinen Tagesüberblick hören?"
         return text
 
-    async def inspect(self, context, manual=False, room=""):
+    async def inspect(self, context, manual=False, room="", greeting_test=False, greeting_scan=False):
         # Explicit opt-in room selection is only exposed by the admin check action.
         # Legacy callers still read their original single-device stream.
         from .relay_room_camera import hub
@@ -255,12 +257,12 @@ class Proactive:
         else:
             frames = self.relay.frames
         settings = self.settings
-        if not settings["enabled"]:
+        if not settings["enabled"] and not (greeting_test or greeting_scan):
             return self.status("disabled")
         if self.lock.locked() or self.relay.vision_lock.locked():
             return self.status("busy")
         now = dt_util.now()
-        if not settings["test_mode"]:
+        if not settings["test_mode"] and not (greeting_test or greeting_scan):
             current = now.strftime("%H:%M")
             start, end = settings["start"], settings["end"]
             in_window = start <= current < end if start < end else current >= start or current < end
@@ -268,15 +270,19 @@ class Proactive:
                 return self.status("outside_window")
             if self.greeted_date == now.date().isoformat():
                 return self.status("already_today")
-        cooldown = settings["cooldown"] if settings["test_mode"] else max(300, settings["cooldown"])
-        if self.last_attempt is not None and monotonic() - self.last_attempt < cooldown:
+        cooldown = settings["cooldown"] if settings["test_mode"] or greeting_test or greeting_scan else max(300, settings["cooldown"])
+        previous_attempt = self.room_scan_at.get(room) if greeting_scan else self.last_attempt
+        if previous_attempt is not None and monotonic() - previous_attempt < cooldown:
             return self.status("cooldown")
         if not frames.fresh or not manual and frames.motion is not True:
             return self.status("no_fresh_motion")
-        if settings["greeting"] and not settings["script_entity"] and not self.eligible_clients():
+        if settings["greeting"] and not (greeting_test or greeting_scan) and not settings["script_entity"] and not self.eligible_clients():
             return self.status("no_idle_dashboard")
         async with self.lock:
-            self.last_attempt = monotonic()
+            if greeting_scan:
+                self.room_scan_at[room] = monotonic()
+            else:
+                self.last_attempt = monotonic()
             revision = self.revision
             try:
                 runtime = await request(self.relay, "/runtime")
@@ -303,18 +309,19 @@ class Proactive:
                 if not labels:
                     return self.status("uncertain" if result["detection"]["uncertain"] else "empty")
                 matched = [value for value in labels if value in settings["classes"]]
-                if not matched:
+                if not matched and not (greeting_test or greeting_scan):
                     return self.status("no_match", labels=labels)
                 entity = room_hub.entity_id(room, "camera") if room else self.relay.camera_id()
                 detection = {"labels": labels, "camera_entity_id": entity, "detection": result["detection"], "test_mode": settings["test_mode"],
-                    "configured_profile": settings["profile"], "profile_source": "manual" if settings["profile"] else "none"}
+                    "configured_profile": settings["profile"], "profile_source": "manual" if settings["profile"] else "none",
+                    "greeting_test": bool(greeting_test)}
                 if room:
                     detection["room"] = room
                 self.hass.bus.async_fire(DETECTION_EVENT, detection, context=context)
-                if settings["script_entity"]:
+                if settings["script_entity"] and not (greeting_test or greeting_scan):
                     await self.hass.services.async_call("script", "turn_on", {"entity_id": settings["script_entity"], "variables": {"tafa_detection": detection}}, blocking=True, context=context)
                     await self.mark_action()
-                if settings["greeting"] and settings["greeting_class"] in labels and self.eligible_clients():
+                if settings["greeting"] and not (greeting_test or greeting_scan) and settings["greeting_class"] in labels and self.eligible_clients():
                     message = await self.message(settings, context, result["detection"])
                     if revision != self.revision or not self.eligible_clients():
                         return self.status("busy", labels=labels)

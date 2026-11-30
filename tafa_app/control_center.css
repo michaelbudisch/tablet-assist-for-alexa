@@ -29,8 +29,8 @@ a:hover{text-decoration:underline}
 .lang-switch{display:flex;gap:3px;background:#07192948;border-radius:9px;padding:3px}
 .lang-switch a{color:#d0e5ed;font-weight:700;padding:4px 9px;border-radius:6px;font-size:12px}
 .lang-switch a[aria-current="page"]{background:#f5fbff;color:#1b4556}
-.tab-nav{display:flex;gap:5px;overflow-x:auto;white-space:nowrap;scrollbar-width:thin;margin:14px 0 23px;padding:6px;border-radius:14px;border:1px solid var(--line);background:var(--surface);box-shadow:var(--shadow)}
-.tab-link{padding:11px 20px;flex:0 0 auto;display:flex;align-items:center;justify-content:center;border-radius:10px;color:var(--muted);font-weight:670;font-size:14px;text-decoration:none;transition:background-color .16s,color .16s}
+.tab-nav{display:flex;flex-wrap:wrap;gap:5px;overflow:visible;white-space:normal;margin:14px 0 23px;padding:6px;border-radius:14px;border:1px solid var(--line);background:var(--surface);box-shadow:var(--shadow)}
+.tab-link{padding:10px 13px;flex:1 1 auto;min-width:0;display:flex;align-items:center;justify-content:center;border-radius:10px;color:var(--muted);font-weight:670;font-size:14px;text-decoration:none;transition:background-color .16s,color .16s}
 .tab-link:hover{background:var(--surface-alt);color:var(--ink);text-decoration:none}
 .tab-link[aria-selected="true"]{color:var(--accent-strong);background:var(--accent-soft)}
 .tab-panel[hidden]{display:none !important}
@@ -525,3 +525,19 @@ border-radius:8px;padding:8px;background:var(--surface);color:var(--ink)}
 .tafa-ib-dashboard{background:linear-gradient(140deg,#203246,#122338);border:1px solid #49788b;color:#f2faff}
 .tafa-ib-ambient{background:radial-gradient(ellipse at top right,#28495c,#071a2b);border:1px solid #73bfd28a;box-shadow:inset 0 1px 16px #61bfd015;color:#def7fa}
 @media(max-width:650px){.tafa-ib-preview,.tafa-ib-form{grid-template-columns:1fr}}
+
+/* Per-tablet morning greetings live inside the existing Multiroom tab. */
+.tafa-greeting-panel summary{cursor:pointer;font-weight:700}
+.tafa-greeting-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:12px;margin-top:12px}
+.tafa-greeting-card{min-width:0;padding:16px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.tafa-greeting-card header{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:center}
+.tafa-greeting-card header small{color:var(--subtle)}
+.tafa-greeting-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}
+.tafa-greeting-form label{display:grid;gap:6px;min-width:0;font-size:12px;font-weight:650}
+.tafa-greeting-form select,.tafa-greeting-form input{width:100%;min-width:0;padding:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:8px;min-height:38px}
+.tafa-greeting-form button{grid-column:1/-1;justify-self:start}
+.tafa-greeting-test{margin-top:10px}
+@media(max-width:540px){.tafa-greeting-form{grid-template-columns:1fr}}
+
+/* Never require horizontal navigation scrolling on tablets or phones. */
+@media(max-width:670px){.tab-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}.tab-link{font-size:12px;padding:10px 7px;text-align:center;white-space:normal}.voice-nav-action{grid-column:auto;margin-left:0}}

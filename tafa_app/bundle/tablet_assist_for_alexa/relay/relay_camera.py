@@ -308,6 +308,7 @@ async def async_setup(hass, entry):
         vol.Optional("action", default="get"): vol.In(["get", "set", "check", "heartbeat", "claim", "ack"]),
         vol.Optional("settings"): dict, vol.Optional("revision"): str, vol.Optional("manual", default=False): bool,
         vol.Optional("room", default=""): vol.Match(r"^[a-z0-9_]{0,64}$"),
+        vol.Optional("greeting_test", default=False): bool,
         vol.Optional("client_id"): str, vol.Optional("busy", default=True): bool,
         vol.Optional("request_id"): str, vol.Optional("started", default=False): bool}), supports_response=SupportsResponse.ONLY)
 
