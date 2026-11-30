@@ -156,6 +156,9 @@ async def perform_device_admin(hass, user, msg):
                 }
         await persist()
         await controller.handle(user, "delete", identifier, {})
+        greetings = data.get("room_greetings")
+        if greetings is not None:
+            await greetings.forget(identifier)
         cleanup_tablet(hass, identifier)
         return {"device_id": identifier, "removed": True}
     if action == "migrate_legacy_vision":

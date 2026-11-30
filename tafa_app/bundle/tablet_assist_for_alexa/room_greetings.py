@@ -291,6 +291,14 @@ class RoomGreetings:
         finally:
             self.tests.pop(device_id, None)
 
+    async def forget(self, device_id):
+        """Fully remove saved preferences after explicit tablet deletion."""
+        self.scan_due.pop(device_id, None)
+        self.statuses.pop(device_id, None)
+        if device_id in self.records:
+            self.records.pop(device_id)
+            await self._save()
+
     def close(self):
         self.running = False
         for task in tuple(self.scan_tasks):
