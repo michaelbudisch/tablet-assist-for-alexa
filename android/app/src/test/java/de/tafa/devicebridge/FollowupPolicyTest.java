@@ -3,7 +3,18 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class FollowupPolicyTest {
-    @Test public void defaultAndLegacyFiniteLimits(){
+    @Test public void intelligentFollowupsDefaultToThreeInvitedTurns(){
+        int limit=FollowupPolicy.effectiveLimit(FollowupPolicy.DEFAULT_LOCAL_LIMIT,-1);
+        assertEquals(3,limit);
+        assertTrue(FollowupPolicy.shouldContinue(true,true,0,limit));
+        assertTrue(FollowupPolicy.shouldContinue(true,true,1,limit));
+        assertTrue(FollowupPolicy.shouldContinue(true,true,2,limit));
+        assertFalse(FollowupPolicy.shouldContinue(true,true,3,limit));
+        assertFalse(FollowupPolicy.shouldContinue(true,false,0,limit));
+        assertEquals(0,FollowupPolicy.effectiveLimit(0,-1)); // explicit off survives
+        assertEquals(1,FollowupPolicy.effectiveLimit(limit,1)); // HA ceiling
+    }
+    @Test public void explicitOffAndLegacyFiniteLimits(){
         assertEquals(0,FollowupPolicy.effectiveLimit(0,-1));
         assertFalse(FollowupPolicy.shouldContinue(true,true,0,0));
         for(int n=1;n<=10;n++){

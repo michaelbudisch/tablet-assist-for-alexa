@@ -633,7 +633,7 @@ public final class WakeWordService extends Service implements RecognitionListene
     private int followupLimit(){
         var prefs=getSharedPreferences(MainActivity.PREF,0);
         return FollowupPolicy.effectiveLimit(
-            prefs.getInt(FollowupPolicy.LOCAL_LIMIT,0),
+            prefs.getInt(FollowupPolicy.LOCAL_LIMIT,FollowupPolicy.DEFAULT_LOCAL_LIMIT),
             prefs.getInt("native_followup_limit",-1));
     }
 

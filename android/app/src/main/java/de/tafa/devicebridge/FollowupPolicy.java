@@ -3,6 +3,9 @@ package de.tafa.devicebridge;
 /** Follow-ups require HA's invitation and a local per-tablet opt-in. */
 final class FollowupPolicy {
     static final String LOCAL_LIMIT = "local_followup_limit";
+    // HA decides whether an answer is needed; this only bounds invited turns.
+    // An explicitly saved 0 keeps the microphone in wakeword-only mode.
+    static final int DEFAULT_LOCAL_LIMIT = 3;
     private FollowupPolicy() {}
 
     static int localLimit(int configured) {

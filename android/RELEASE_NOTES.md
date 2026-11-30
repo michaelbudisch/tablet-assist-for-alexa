@@ -1,3 +1,10 @@
+# TAFA Device Bridge 1.3.3 — Gezielte Rückfragen ohne Rufwort
+
+- Wenn ein Tablet noch keinen lokalen Wert für Anschlussfragen gespeichert hat, sind jetzt **bis zu drei ausdrücklich von Home Assistant angeforderte Anschlussantworten** möglich (vorher Standard 0). Das intelligente Gesprächsverhalten steuert weiterhin, *ob* eine Rückfrage nötig ist; gewöhnliche Antworten öffnen das Mikrofon nicht erneut.
+- Bewusst ausgewählte **0 Anschlussfragen** bleiben ausgeschaltet. Ein positiver HA-Grenzwert begrenzt die lokale Freigabe zusätzlich, `-1` übernimmt weiterhin die App-Einstellung.
+- Die Antwort wird weiterhin mit derselben HA-Konversations-ID gesendet. Stumm, Schweigen und Fehler beenden die Folgeaufnahme.
+- Quellcode-Version 1.3.3, Version Code 36. Ein signiertes Update-APK muss separat mit dem bestehenden Zertifikat erstellt und veröffentlicht werden; ein CI-Debug-Build ist kein direkt installierbares Update über eine signierte bestehende Version.
+
 # TAFA Device Bridge 1.3.0
 
 - **Connect** starts the selected microphone mode and the camera when opted in. A missing offline wakeword model downloads once. **Disconnect** keeps the selection for the next connection.

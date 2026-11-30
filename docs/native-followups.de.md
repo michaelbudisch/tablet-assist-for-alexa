@@ -24,3 +24,11 @@ Mikrofon, wenn Home Assistant im Assist-Event `intent-end` ausdrücklich
 **Wichtig:** Die Kombination aus TAFA-Integration ab 0.4.65 und Android
 Device Bridge ab 1.2.8 ist nötig. Bis zum Update des nativen Android-Dienstes
 wirkt seine alte, pauschale Anschlussfragen-Logik weiter.
+
+## Android 1.3.3: Intelligente Dialoge sind nicht mehr standardmäßig blockiert
+
+Der TAFA-Gesprächsrouter entscheidet mit `continue_conversation`, ob die gesprochene Antwort eine Rückfrage erfordert. Die Android-App öffnet das Mikrofon nur bei dieser ausdrücklichen Einladung und innerhalb der eingestellten Zahl erlaubter Anschlussfragen. Bisher war der lokale Android-Standardwert 0, sodass selbst bei **Intelligent** bestätigte Rückfragen (z. B. „Was soll ich durchsagen?“) nicht aufgenommen wurden.
+
+Neu: Solange auf diesem Tablet **kein lokaler Wert gespeichert** ist, erlaubt die Device Bridge standardmäßig **3** Anschlussantworten ohne Rufwort. Ein bewusst gespeicherter Wert `0` bleibt deaktiviert. Höhere oder niedrigere Limits können weiterhin am Tablet gewählt werden. Im TAFA Control Center ist die **HA-Grenze** lediglich eine zusätzliche Obergrenze: `-1 = App-Einstellung`, `0 = Aus`, `1 … 100 = Maximalzahl`. Für den Normalfall genügt **Gesprächsverhalten = Intelligent** und die Standardgrenze der App.
+
+Die Änderung setzt die entsprechend neue Device-Bridge-Version auf dem Tablet voraus. Ein Commit allein aktualisiert keine bereits installierte signierte APK.

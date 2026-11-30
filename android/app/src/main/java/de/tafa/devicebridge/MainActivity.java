@@ -643,7 +643,7 @@ public class MainActivity extends Activity {
                 getResources().getQuantityString(R.plurals.followup_count,count,count));
         }
         limit.setAdapter(BridgeChoices.create(this,choices));
-        int current=FollowupPolicy.localLimit(preferences.getInt(FollowupPolicy.LOCAL_LIMIT,0));
+        int current=FollowupPolicy.localLimit(preferences.getInt(FollowupPolicy.LOCAL_LIMIT,FollowupPolicy.DEFAULT_LOCAL_LIMIT));
         int initialFollowup=0;
         for(int i=0;i<followupValues.length;i++)if(followupValues[i]==current)initialFollowup=i;
         limit.setSelection(initialFollowup);
@@ -651,7 +651,7 @@ public class MainActivity extends Activity {
             public void onNothingSelected(AdapterView<?> parent){}
             public void onItemSelected(AdapterView<?> parent,View view,int index,long id){
                 int value=followupValues[index];
-                if(value==preferences.getInt(FollowupPolicy.LOCAL_LIMIT,0))return;
+                if(value==preferences.getInt(FollowupPolicy.LOCAL_LIMIT,FollowupPolicy.DEFAULT_LOCAL_LIMIT))return;
                 preferences.edit().putInt(FollowupPolicy.LOCAL_LIMIT,value).apply();
                 if(WakeWordService.running)
                     startService(new Intent(MainActivity.this,WakeWordService.class)
