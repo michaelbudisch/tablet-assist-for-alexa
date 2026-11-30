@@ -140,10 +140,10 @@ def render_panel(token, lang="de"):
     observed = stats.get("observed_total")
     counter = ""
     if isinstance(uptime, int) and isinstance(observed, int):
-        counter = '<p class="subtle">' + trans(
+        counter = ('<p class="subtle">' + trans(
             "Seit Neustart: ", "Since restart: ") + esc(observed) + trans(
             " Ereignisse · Diagnose läuft seit ", " events · diagnostic uptime ") +
-            esc(uptime) + ' s</p>'
+            esc(uptime) + ' s</p>')
     return (
         '<section class="work-card"><h3>' +
         trans("Letzte Sprachabläufe", "Recent voice events") +
