@@ -104,6 +104,9 @@ async def visual_subscribe(hass, connection, msg):
             return
         device_id = _source_device_id(transport, controller, payload.get("user_id"))
         tagged = {**payload, "tafa_device_id": device_id}
+        profiles = data.get("infobox_profiles")
+        if profiles is not None:
+            tagged = profiles.decorate(tagged, "camera" if payload.get("camera") else "standard")
         connection.send_event(msg["id"], tagged)
 
     unsubscribe = hass.bus.async_listen("tafa_assist_response", on_reply)

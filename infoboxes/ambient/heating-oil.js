@@ -71,7 +71,9 @@ export function mountHeatingOil(root,card,data,onClose,options={}){
   panel.dataset.topic=topic;panel.dataset.revealed="0";
   const header=node("div","tafa-heat-header"),titles=node("div");
   titles.append(node("div","tafa-heat-eyebrow","TAFA / "+(topic==="heizoel"?"HEIZÖL":"HEIZUNG")));
-  titles.append(node("div","tafa-heat-title",topic==="heizoel"?"Heizöl · Übersicht":"Heizung · Temperaturen"));
+  titles.append(node("div","tafa-heat-title",
+    typeof data.profile_title==="string"?data.profile_title.slice(0,80):
+    (topic==="heizoel"?"Heizöl · Übersicht":"Heizung · Temperaturen")));
   titles.append(node("div","tafa-heat-sub",topic==="heizoel"
     ?"Bestand und Reichweite sind Schätzwerte – keine Tankmessung."
     :"Temperaturmesswerte aus Home Assistant, keine Heizkurvenbewertung."));

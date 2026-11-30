@@ -134,7 +134,7 @@ export function mountAmbientSwitch(root,card,data,onClose,options={}){
     if(!root.isConnected){clearInterval(timer);timer=null;return;}
     const item=card.h?.states?.[id],live=item?.state||"unavailable";
     const friendly=String(item?.attributes?.friendly_name||id).slice(0,100);
-    title.textContent=friendly;
+    title.textContent=typeof data.profile_title==="string"?data.profile_title.slice(0,80):friendly;
     const part=domain==="light"?"Licht":domain==="switch"?"Schalter":"Helfer";
     subtitle.textContent=part+" · "+id+(room?" · Anzeige: "+room:"");
     const percentage=domain==="light"&&live==="on"&&Number.isFinite(Number(item?.attributes?.brightness))

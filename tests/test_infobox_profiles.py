@@ -46,6 +46,7 @@ class ProfileValidationTests(unittest.TestCase):
             {"switch":{"title":"Arbeitszimmer","duration_seconds":42}})
         self.assertEqual(output["seconds"],42)
         self.assertEqual(output["title"],"Arbeitszimmer")
+        self.assertEqual(output["profile_title"],"Arbeitszimmer")
         self.assertEqual(output["entity_id"],"light.study")
         self.assertEqual(original["title"],"Haustür")
         self.assertNotIn("show_secondary",output)

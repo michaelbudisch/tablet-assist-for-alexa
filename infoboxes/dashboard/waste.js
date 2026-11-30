@@ -34,6 +34,9 @@ export function mountDashboardWaste(root,card,data){
     tile.append(bin,label,date,relative);rail.append(tile);
     cards.set(type.key,{tile,date,relative});
   }
+  if(typeof data.profile_title==="string"&&data.profile_title){
+    wrapper.append(node("h3",null,data.profile_title.slice(0,80)));
+  }
   wrapper.append(hero,caption,rail,node("div","foot",de?
     "Termine direkt aus deinem Abfallkalender":"Dates from Home Assistant"));
   root.replaceChildren(style,wrapper);

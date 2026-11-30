@@ -16,7 +16,7 @@ export function mountAmbientWaste(root,card,data,onClose,options={}){
   panel.dataset.visible="0";
   const head=node("div","waste-head"),headCopy=node("div");
   headCopy.append(node("div","eyebrow","TAFA / "+(de?"ABFALLKALENDER":"WASTE COLLECTION")),
-    node("h3",null,de?"Abfallkalender":"Waste collection"));
+    node("h3",null,typeof data.profile_title==="string"?data.profile_title.slice(0,80):(de?"Abfallkalender":"Waste collection")));
   const close=node("button",null,"✕");close.type="button";
   close.setAttribute("aria-label",de?"Infobox schließen":"Close infobox");
   close.onclick=()=>onClose?.();head.append(headCopy,close);

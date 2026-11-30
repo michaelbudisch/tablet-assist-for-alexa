@@ -124,8 +124,9 @@ export function mountDashboardStandard(root,card,data){
   const topicKey=String(data?.topic||"").toLowerCase();
   const primary=sources.find(([key,id])=>key===topicKey&&typeof id==="string"&&
     isSensor(id)&&card.h?.states?.[id]);
-  const readings=sources.filter(([key,id])=>key!==topicKey&&typeof id==="string"&&
-    isSensor(id)&&card.h?.states?.[id]).slice(0,6);
+  const readings=data?.show_secondary===false?[]:
+    sources.filter(([key,id])=>key!==topicKey&&typeof id==="string"&&
+      isSensor(id)&&card.h?.states?.[id]).slice(0,6);
   const other=[];
   if(Array.isArray(data?.results))for(const row of data.results.slice(0,6)){
     const text=typeof row==="string"?row:row?.title||row?.name||row?.snippet;

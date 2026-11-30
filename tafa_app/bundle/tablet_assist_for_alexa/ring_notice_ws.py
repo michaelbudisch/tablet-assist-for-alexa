@@ -111,7 +111,7 @@ async def ring_notice_subscribe(hass, connection, msg):
             duration = max(5, min(90, int(payload.get("seconds", 55))))
         except (TypeError, ValueError):
             duration = 55
-        connection.send_event(msg["id"], {
+        notice = {
             "title": title[:100] if isinstance(title, str) and title.startswith("Ring · ") else "Ring · Bewegung",
             "message": "Bewegung erkannt",
             "camera": recording,
@@ -119,7 +119,11 @@ async def ring_notice_subscribe(hass, connection, msg):
             "request_id": request_id,
             "device_id": routed_id or "",
             "room": routed_room or "",
-        })
+        }
+        profiles = hass.data.get(DOMAIN, {}).get("infobox_profiles")
+        if profiles is not None:
+            notice = profiles.decorate(notice, "camera")
+        connection.send_event(msg["id"], notice)
 
     unsubscribers = [hass.bus.async_listen(name, on_ring) for name in EVENT_TYPES]
     def unsubscribe():

@@ -51,6 +51,9 @@ def apply_profile(presentation, template_id, profiles):
         return data
     if "title" in profile:
         data["title"] = profile["title"]
+        # Feature renderers use this only for an explicitly configured
+        # heading; the normal wire title may describe a different event.
+        data["profile_title"] = profile["title"]
     if "duration_seconds" in profile:
         data["seconds"] = profile["duration_seconds"]
     if "show_secondary" in profile:

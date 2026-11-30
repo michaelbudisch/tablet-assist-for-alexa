@@ -157,8 +157,9 @@ export function mountStandard(root,card,data,onClose,options={}){
   if(message)root.append(node("div","hz-ambient-info-message",message));
   const ring=appendCameraPreview(root,card,data,info);
 
-  const readings=sources.filter(([key,id])=>key!==topicKey&&typeof id==="string"&&
-    validSensor(id)&&card.h?.states?.[id]).slice(0,6);
+  const readings=data.show_secondary===false?[]:
+    sources.filter(([key,id])=>key!==topicKey&&typeof id==="string"&&
+      validSensor(id)&&card.h?.states?.[id]).slice(0,6);
   if(readings.length){
     addCaption(root,"Weitere Sensorwerte");
     const items=node("div","hz-ambient-items tafa-details-grid tafa-sensor-rail");
