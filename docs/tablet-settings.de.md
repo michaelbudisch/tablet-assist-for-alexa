@@ -36,19 +36,23 @@ entfernt eingehende `X-Remote-User-Id`-Header und fügt die
 vertrauenswürdige Kennung des angemeldeten HA-Benutzers hinzu. TAFA
 nimmt diese Kennung **nur** vom Supervisor-Ingress-Peer
 `172.30.32.2` entgegen, prüft den aktiven Benutzer und seine
-Administratorgruppe gegen die HA-Benutzerverwaltung und kontrolliert
-die App-Freigabe serverseitig. Fehlt die Kennung, ist sie ungültig,
-ist die Benutzerverwaltung nicht erreichbar oder ist die Freigabe
-aus, scheitert der Zugriff (außer für verifizierte Admins).
-Jede GET- und POST-Anfrage wird geprüft; eine versteckte Schaltfläche
-allein ist **keine** Zugriffskontrolle.
+vom Supervisor selbst signierte Gruppe `X-Remote-User-Groups` an TAFA.
+Die exakte Gruppe `system-admin` lässt Administratoren zu. Für alle
+anderen wird die bestehende Freigabeoption `allow_user_tablet_settings`
+aus dem Supervisor geprüft. Es ist keine zusätzliche WebSocket-
+Verbindung zu `config/auth/list` erforderlich; die frühere Abhängigkeit
+von einem potenziell fehlerhaften `/core/websocket`-Proxy entfällt.
+Fehlende Kennungen, unbekannte Peer-Adressen und nicht lesbare
+Freigabeoptionen sperren den Zugriff. Jede GET- und POST-Anfrage
+wird geprüft; eine versteckte Schaltfläche allein ist **keine**
+Zugriffskontrolle.
 
 Die Schleife `127.0.0.1` bleibt nur für interne App-Prozesse
 erreichbar. Sie darf nicht nach außen weitergeleitet werden.
 
 ## Installation
 
-- TAFA App auf **0.4.92** aktualisieren. Die HA-Integration bleibt
+- TAFA App auf **0.4.93** aktualisieren. Die HA-Integration bleibt
   auf **0.5.24**; ein HA-Core-Neustart ist für diese Änderung nicht
   erforderlich.
 - Einmal über ein normales Tablet-Konto das bisherige **Apps → TAFA**

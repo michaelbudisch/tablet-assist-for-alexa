@@ -1,3 +1,11 @@
+## 0.4.93
+
+- **Robustere TAFA-Loginfreigabe:** Administratoren und über die bestehende Checkbox berechtigte HA-Benutzer werden direkt anhand der vom Supervisor für die aktive Ingress-Session bestätigten `X-Remote-User-Id` und `X-Remote-User-Groups` geprüft. Es gibt keine zusätzliche `config/auth/list`-WebSocket-Abfrage für jeden Seiten-, Audio- und Dateizugriff mehr; damit entfällt die bisher beobachtete Fehlerquelle `HTTP 502`.
+- Nur Anfragen über den festen Supervisor-Ingress-Peer `172.30.32.2` dürfen diese Kennungen verwenden; direkte externe Verbindungen und fehlende Identität werden verweigert. Der Administratorstatus wird nur durch die exakte Gruppe `system-admin` festgestellt, nicht durch einen Textteil.
+- Bei normalem Benutzer prüft TAFA weiterhin die gespeicherte Checkbox gegen den Supervisor-Optionsspeicher; Fehler beim Lesen verweigern den Zugriff sicher. Die Freigabe muss nicht nach einem App-Neustart erneut gesetzt werden.
+- **Keine neuen Menüs, kein Dashboard-Umbau.** Gleicher TAFA-Control-Center-Einstieg und der vorhandene Intent-Editor. HA-Integration bleibt **0.5.24**.
+- Regressionstests prüfen die vertrauenswürdige Peer-/Header-Kombination, Administratorzugriff, deaktivierte Freigabe und Abwehr ungültiger/gefälschter Anfragen. App neu starten bzw. aktualisieren, ein HA-Core-Neustart ist für diesen App-Fix nicht erforderlich.
+
 ## 0.4.92
 
 - **Gleicher TAFA-Menüpunkt für normale Home-Assistant-Benutzer:** Das vorhandene Control Center ist über Supervisor Ingress sichtbar (`panel_admin: false`). Es entsteht kein zweites Dashboard oder Seitenmenü.

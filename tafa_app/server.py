@@ -61,7 +61,7 @@ FINALIZER_LOCK=threading.Lock()
 SETUP_GENERATION=0
 CPU_THREAD=None
 FINALIZER_THREAD=None
-APP_VERSION="0.4.92"
+APP_VERSION="0.4.93"
 
 def _json_url(url,token="",timeout=2):
     hdr={"Authorization":"Bearer "+token} if token else {}
@@ -577,12 +577,14 @@ def display(message="",lang="de",default_tab="overview",review=None,audit=None,i
 
 class Handler(BaseHTTPRequestHandler):
     def allowed(self):
-        # Check the ingress-authenticated HA user on *every* HTTP request,
-        # including assets, voice APIs and all POST actions. The Supervisor
-        # removes user-supplied identity headers before forwarding requests.
+        # Supervisor authenticates the ingress session and signs the user ID
+        # and groups. No per-request Core websocket lookup, especially on
+        # asset GETs or when the Supervisor/Core websocket proxy returns 502.
+        # All GET/POST/voice/installation routes share this single check.
         return ingress_allowed(
             self.client_address[0],
             self.headers.get("X-Remote-User-Id", ""),
+            self.headers.get("X-Remote-User-Groups", ""),
             TOKEN,
         )
     def respond(self,body,status_code=200):
