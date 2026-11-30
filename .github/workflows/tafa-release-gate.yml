@@ -44,6 +44,10 @@ jobs:
         run: python -m unittest discover -s tests -p 'test_legacy_intent_audit.py' -v
       - name: Notification history privacy and retention
         run: python -m unittest discover -s tests -p 'test_notice_history.py' -v
+      - name: Infobox profile validation and editor
+        run: |
+          python -m unittest discover -s tests -p 'test_infobox_profiles.py' -v
+          PYTHONPATH=tafa_app python -m unittest discover -s tafa_app/tests -p 'test_infobox_profiles_ui.py' -v
       - name: Multiroom isolation, Ambient and template contract
         run: |
           python -m unittest discover -s tests -p 'test_room_audio_health.py' -v

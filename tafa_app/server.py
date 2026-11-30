@@ -44,6 +44,7 @@ from feature_center import (discover_entities, discover_notify_services, render_
                             render_announcement_rooms, save_source_group,
                             save_announcement_room, active_dashboard_modules, add_dashboard_module)
 from sensor_intents_ui import render_panel as render_sensor_intents, parse_form as parse_sensor_intent_form, command as sensor_intent_command
+from infobox_profiles_ui import render_panel as render_infobox_profiles, parse_form as parse_infobox_profile_form, command as infobox_profiles_command
 from voice_diagnostics_ui import render_panel as render_voice_diagnostics
 
 LOG=logging.getLogger("tafa.app")
@@ -411,7 +412,7 @@ def startup():
         LOG.error("Automatic HA setup unavailable: %s",type(exc).__name__)
         save_state("needs_attention",str(exc)[:150])
 
-def display(message="",lang="de",default_tab="overview",review=None,audit=None):
+def display(message="",lang="de",default_tab="overview",review=None,audit=None,ib_preview=None):
     en=lang=="en"
     t=lambda de,eng:eng if en else de
     state=status(CONFIG)
@@ -560,7 +561,8 @@ def display(message="",lang="de",default_tab="overview",review=None,audit=None):
     entities, can_read = discover_entities(TOKEN)
     active_modules = active_dashboard_modules(TOKEN)
     features_panel = (render_feature_center(saved_options,lang,CSRF,entities,can_read,active_modules)
-                      + render_announcement_rooms(saved_options,lang,CSRF,entities,discover_notify_services(TOKEN)))
+                      + render_announcement_rooms(saved_options,lang,CSRF,entities,discover_notify_services(TOKEN))
+                      + render_infobox_profiles(TOKEN,lang,CSRF,preview=ib_preview))
     intents_panel = render_sensor_intents(TOKEN,lang,CSRF,entities,audit=audit)
     return render_dashboard(
         pipeline=pipeline,
@@ -698,6 +700,7 @@ class Handler(BaseHTTPRequestHandler):
         if tab not in ("overview","connections","setup","features","intents","diagnostics","devices","maintenance","voice"):
             tab="maintenance"
         audit_data = None
+        infobox_preview = None
         try:
             action=fields.get("action",["backend"])[0]
             if action=="voice_devices":
@@ -884,6 +887,19 @@ class Handler(BaseHTTPRequestHandler):
             elif action=="device_delete":
                 msg=remove_device(fields)
                 tab="devices"
+            elif action in ("infobox_save", "infobox_reset", "infobox_preview"):
+                template_id, settings = parse_infobox_profile_form(fields)
+                tab = "features"
+                if action == "infobox_preview":
+                    infobox_preview = {"id": template_id, "settings": settings}
+                    msg = "Infobox-Vorschau – nichts gespeichert. / Infobox preview – nothing saved."
+                else:
+                    infobox_profiles_command(TOKEN,
+                        "save" if action == "infobox_save" else "reset",
+                        template_id, settings)
+                    msg = ("Infobox-Einstellungen gespeichert. / Infobox settings saved."
+                           if action == "infobox_save" else
+                           "Infobox auf Standard zurückgesetzt. / Infobox reset to defaults.")
             elif action == "intent_audit":
                 if set(fields) - {"csrf", "lang", "tab", "action"}:
                     raise ValueError("Ungültige Legacy-Prüfung.")
@@ -993,7 +1009,8 @@ class Handler(BaseHTTPRequestHandler):
                      else "Existing TAFA files preserved. / Bestehende Dateien bleiben unverändert.")
             else:
                 return self.send_error(400)
-            self.respond(display(msg,lang=lang,default_tab=tab,audit=audit_data))
+            self.respond(display(msg,lang=lang,default_tab=tab,
+                                 audit=audit_data,ib_preview=infobox_preview))
         except (OSError,ValueError,RuntimeError,SyntaxError) as exc:
             reason=(str(exc)[:180] if isinstance(exc,ValueError) or action in ("manifest_preview","manifest_apply") else type(exc).__name__)
             self.respond(display("TAFA configuration: "+reason,lang=lang,default_tab=tab),400)
