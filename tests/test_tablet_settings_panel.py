@@ -1,4 +1,4 @@
-"""Security and packaging contracts for non-admin TAFA Tablet settings."""
+"""Regression contracts: no extra sidebar and HA-verified user opt-in."""
 import unittest
 from pathlib import Path
 
@@ -8,33 +8,40 @@ BUNDLE = ROOT / "tafa_app" / "bundle" / "tablet_assist_for_alexa"
 
 
 class TabletSettingsTests(unittest.TestCase):
-    def test_sidebar_is_separate_from_admin_supervisor_ingress(self):
+    def test_full_control_center_remains_admin_only(self):
         manifest = (ROOT / "tafa_app" / "config.yaml").read_text()
         init = (PACKAGE / "__init__.py").read_text()
         self.assertIn("panel_admin: true", manifest)
-        self.assertIn('frontend_url_path="tafa-tablet"', init)
-        self.assertIn('require_admin=False', init)
-        self.assertIn('webcomponent_name="tafa-tablet-settings-card"', init)
-        self.assertIn('frontend.async_remove_panel(hass, "tafa-tablet"', init)
+        self.assertIn("allow_user_tablet_settings: false", manifest)
+        self.assertIn("allow_user_tablet_settings: bool", manifest)
+        self.assertNotIn("async_register_panel(", init)
+        self.assertIn("tablet_settings_access", init)
 
-    def test_non_admin_settings_use_user_scoped_api_only(self):
+    def test_permission_and_device_owner_are_enforced_by_ha(self):
+        backend = (PACKAGE / "tablet_settings_access.py").read_text()
+        self.assertIn('len(entries) == 1 and entries[0].options.get("allow_user_tablet_settings") is True', backend)
+        self.assertIn('if not allowed:', backend)
+        self.assertIn('controller.handle(user, "configure", identifier, {"settings": settings})', backend)
+        self.assertNotIn('"room",', backend)
+        self.assertNotIn("SUPERVISOR_TOKEN", backend)
         js = (PACKAGE / "frontend" / "tablet_settings.js").read_text()
-        self.assertIn('tablet_assist_for_alexa/wake_devices', js)
-        self.assertIn('this._hass.callApi("POST",API', js)
-        self.assertIn('this.request("configure",{device_id:deviceId,settings:patch})', js)
-        self.assertIn("tafa-ambient-profiles-editor", js)
+        self.assertIn('const ACCESS="tablet_assist_for_alexa/tablet_settings_access"', js)
+        self.assertIn('action:"get"', js)
+        self.assertIn('action:"configure"', js)
         self.assertNotIn("SUPERVISOR_TOKEN", js)
-        self.assertNotIn("device_admin", js)
-        self.assertNotIn("sync_app_configuration", js)
         self.assertNotIn("innerHTML", js)
-        relay = (PACKAGE / "relay" / "relay_wake_devices.py").read_text()
-        self.assertIn('return user.is_admin or device["user_id"] == user.id', relay)
-        self.assertIn('if not self.allowed(user, device):', relay)
-        self.assertIn('if action == "configure":', relay)
-        self.assertIn('if not user.is_admin:', relay)
+
+    def test_app_checkbox_sync_is_validated(self):
+        ui = (ROOT / "tafa_app" / "settings_ui.py").read_text()
+        speech = (ROOT / "tafa_app" / "speech_source.py").read_text()
+        app = (PACKAGE / "app_settings.py").read_text()
+        self.assertIn('check("allow_user_tablet_settings"', ui)
+        self.assertIn('"allow_user_tablet_settings": values.get("allow_user_tablet_settings", False)', speech)
+        self.assertIn('"allow_user_tablet_settings")', app)
 
     def test_bundle_mirror_is_in_sync(self):
-        for file in ("__init__.py", "frontend/tablet_settings.js"):
+        for file in ("__init__.py", "tablet_settings_access.py",
+                     "app_settings.py", "frontend/tablet_settings.js", "frontend/dashboard.js"):
             self.assertEqual((PACKAGE / file).read_bytes(), (BUNDLE / file).read_bytes())
 
 

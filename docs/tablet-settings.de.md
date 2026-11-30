@@ -1,51 +1,55 @@
-# TAFA Tablet-Einstellungen ohne Administratorrechte
+# TAFA – Tablet-Einstellungen für Benutzer
 
-Der Supervisor-Ingress **Apps → TAFA** bleibt mit `panel_admin: true`
-administratorgeschützt. Dort befinden sich Integrations-, GPU-,
-Benutzer-, Gerätezuordnungs- und andere systemweite Einstellungen.
+Das bestehende TAFA Control Center unter **Apps → TAFA** bleibt mit
+`panel_admin: true` Administratoren vorbehalten. Seine Einstellungen
+werden weiterhin nur im Supervisor gespeichert und an die HA-Integration
+synchronisiert. **Es wird kein weiteres Seitenmenü und kein zweites
+TAFA-Einstellungsdashboard angelegt.**
 
-## Neues, sicheres Seitenmenü
+## Eine Checkbox im vorhandenen Control Center
 
-Nach Installation der HA-Integration erscheint zusätzlich der native
-Home-Assistant-Menüpunkt **TAFA Tablet-Einstellungen** unter
-`/tafa-tablet` (für alle angemeldeten HA-Benutzer sichtbar). Bei einem
-Tablet-Benutzer zeigt er ausschließlich dessen in TAFA gekoppelte
-Geräte. Ohne Kopplung wird ein entsprechender Hinweis gezeigt.
+Unter **Sprachassistent und KI → Tablet-Zugriff für Benutzer**:
 
-Der Client verwendet nur die bereits existierende, authentifizierte
-`POST /api/tablet_assist_for_alexa/wake_devices` API:
-- `action=list`: HA gibt ausschließlich die Geräte des Benutzers zurück.
-- `action=configure`: Home Assistant prüft serverseitig die identische
-  Benutzer-ID des ausgewählten Tablets und validiert die Felder.
-- `action=register`, `delete`, Raum-/Benutzerzuordnung und Admin-
-  App-Parameter sind **nicht** Teil der Seite.
-- Konfigurierbar sind Rufwort/Mikrofonmodus, Audioziel, Anschlussfragen,
-  Empfindlichkeit/Pausen und ausgewählte Display-Einstellungen.
-- Die Ambient-Sektion verwendet den bestehenden versionierten HA-WebSocket-
-  Katalog `ambient_profiles`, ebenfalls nur für Geräte des Besitzers.
+- **TAFA-Einstellungen für Benutzer erlauben** (Standard: aus)
+- Aktiv: Normale Home-Assistant-Benutzer können ihre *eigenen,
+  bereits zugeordneten Tablets* im bestehenden TAFA-Dashboard einstellen.
+- Inaktiv: Die Dashboard-Bedienung wird ausgeblendet und die neuen
+  Dashboard-spezifischen Schreibaufrufe werden vom HA-Backend verweigert.
+- Administratoren können eigene Tablet-Einstellungen weiter öffnen.
 
-**Keine Rechteerweiterung des Supervisors:** Das eingebaute Ingress-
-Control-Center darf nicht durch `panel_admin: false` für alle sichtbar
-gemacht werden, solange es administrative Aktionen anbietet.
+Die Option heißt intern `allow_user_tablet_settings` und wird durch
+die bestehenden App-Optionen sowie den administrativen
+`sync_app_configuration`-WebSocket an die Integration übertragen.
 
-## Private bestehende Installation
+Der geschützte Befehl `tablet_assist_for_alexa/tablet_settings_access`
+prüft vor jeder Dashboard-Schreibaktion die Freigabe und die Besitzer-ID
+über den vorhandenen TAFA-Gerätecontroller. Änderungen an fremden
+Tablets, Raumkopplung, Benutzerverwaltung, Server/GPU und
+Integrationsoptionen sind auf diesem Weg nicht möglich.
 
-Am 30.11.2026 wurde für den privaten HA-Stand 0.5.23 bereits eine
-kompatible Lovelace-Seite `/tafa-tablet-einstellungen/start` mit
-`/local/tafa/tablet-settings.js` installiert, ohne das laufende Backend
-zu ersetzen. Nach dem Produkt-Upgrade kann der provisorische Lovelace-
-Menüeintrag auf Wunsch entfernt werden, denn die Integration stellt
-dieselbe Seite dann unter `/tafa-tablet` bereit. Kein automatisches
-Löschen einer persönlichen Dashboard-Konfiguration.
+**Abgrenzung:** Die Checkbox steuert die zusätzliche Bedienung im
+TAFA-Dashboard. Sie deaktiviert **nicht** die bisherige native
+Android-Device-Bridge-Konfiguration oder die im Hintergrund
+verwendeten besitzergebundenen Ambient-Lesezugriffe. So bleiben
+bestehende Wakeword-, Mikrofon- und Annäherungsfunktionen unverändert.
 
-## Tests
+## Vorhandene private Installation
 
-- Benutzer ohne Administratorrechte, mit genau einem zugeordneten Tablet:
-  Seite öffnen, Einstellungen lesen/speichern, Tablet aktualisiert sich.
-- Benutzer ohne zugeordnete Tablets: klare Meldung ohne Schreibrechte.
-- Zwei Tablets unter verschiedenen HA-Benutzern: gegenseitige
-  Geräteänderung über die API muss verweigert werden.
-- Admin: bisheriges Ingress-Control-Center funktioniert unverändert.
-- Ambient-Profil inkl. Kalender/Annäherung für den eigenen Benutzer testen.
-- Tablet offline: gespeicherte Einstellungen werden beim Wiederverbinden
-  übernommen; Audio-/BT-Funktion erfordert einen realen Test.
+Am 30.11.2026 wurde das versehentlich zusätzlich erstellte
+Lovelace-Dashboard `/tafa-tablet-einstellungen` wieder entfernt.
+Das private Dashboard verwendet im bisherigen TAFA-Bereich eine
+eingebettete Tablet-Einstellungs-Karte. Das echte Freigabe-Flag wird
+erst mit der Installation von App und Integration aus diesem
+Entwicklungsbranch verfügbar. Kein stiller Wechsel des laufenden
+App-Backends und keine Berechtigungsausweitung vor der Freigabe.
+
+## Akzeptanztests
+
+1. Admin sieht und speichert die Checkbox im Control Center.
+2. Nichtadmin ohne Freigabe sieht keine Tablet-Einstellungen; ein
+   WebSocket-Schreibaufruf wird verweigert.
+3. Nichtadmin mit Freigabe sieht ausschließlich das eigene Tablet.
+4. Zugriff auf fremde Tablet-ID sowie `room` und Adminaktionen wird
+   vom HA-Backend zurückgewiesen.
+5. Native Device Bridge, Ambient-Lesezugriffe und Audio bleiben bei
+   ausgeschalteter Checkbox funktionsfähig.

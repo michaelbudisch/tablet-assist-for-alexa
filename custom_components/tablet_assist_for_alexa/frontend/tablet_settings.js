@@ -1,8 +1,9 @@
 /* TAFA per-tablet settings — authenticated HA API, owner-scoped, no Supervisor credentials.
  * Frontend only: backend checks that each tablet belongs to the current HA user.
- * Compatible with Lovelace custom card and the future TAFA settings panel.
+ * Embedded in TAFA: no duplicate sidebar, no Supervisor credentials.
  */
 const API="tablet_assist_for_alexa/wake_devices";
+const ACCESS="tablet_assist_for_alexa/tablet_settings_access";
 const AMBIENT="/tablet_assist_for_alexa/ambient_profiles_client.js?v=0.5.24";
 const FIELDS=[
  ["word","Rufwort","select",[["Jarvis","Jarvis"],["Hey Jarvis","Hey Jarvis"],["Alexa","Alexa"],["Alle drei","Alle drei"]]],
@@ -63,14 +64,14 @@ class TafaTabletSettingsCard extends HTMLElement {
  constructor(){
   super();this.attachShadow({mode:"open"});this._hass=null;this._devices=[];
   this._selected="";this._loading=false;this._saving=false;this._message="";
-  this._loaded=false;this._connection=null;this._ambientEditor=null;
+  this._loaded=false;this._connection=null;this._ambientEditor=null;this._allowed=null;
   this._onChange=this._onChange.bind(this);this._onClick=this._onClick.bind(this);
  }
  set hass(hass){
   const changed=this._connection!==hass?.connection;
   this._hass=hass;
   if(this._ambientEditor)this._ambientEditor.hass=hass;
-  if(this.isConnected&&changed&&!this._loading){this._loaded=false;this._connection=hass?.connection;void this.load();}
+  if(this.isConnected&&changed&&!this._loading){this._loaded=false;this._allowed=null;this._connection=hass?.connection;void this.load();}
  }
  get hass(){return this._hass;}
  setConfig(_config){}
@@ -88,12 +89,33 @@ class TafaTabletSettingsCard extends HTMLElement {
  }
  async request(action,payload={}){
   if(!this._hass?.callApi)throw Error("Home Assistant API not ready");
+  if(action==="configure"){
+   if(!this._allowed)throw Error("Tablet settings not enabled");
+   try{
+    return await this._hass.callWS({type:ACCESS,action:"configure",...payload});
+   }catch(error){
+    // Compatibility only for administrators whose installed integration
+    // predates the new dashboard-scoped WebSocket command.
+    if(!this._hass.user?.is_admin)throw error;
+    return this._hass.callApi("POST",API,{action,...payload});
+   }
+  }
   return this._hass.callApi("POST",API,{action,...payload});
  }
  async load(){
   if(this._loading||!this.isConnected)return;
   this._loading=true;this._message="";this.render();
   try{
+   if(this._hass?.user?.is_admin){
+    this._allowed=true;
+   }else{
+    const access=await this._hass.callWS({type:ACCESS,action:"get"});
+    this._allowed=access?.allowed===true;
+   }
+   if(!this._allowed){
+    this._devices=[];this._loaded=true;this._message="";
+    return;
+   }
    const result=await this.request("list");
    if(!Array.isArray(result?.devices))throw Error("Invalid TAFA response");
    this._devices=result.devices.filter(device=>/^[a-f0-9]{32}$/.test(device.device_id||""));
@@ -172,6 +194,9 @@ class TafaTabletSettingsCard extends HTMLElement {
  render(){
   if(!this.isConnected)return;
   this._ambientEditor=null;
+  // Do not display a second settings UI when the admin has disabled access.
+  // The backend independently enforces the flag on dashboard configuration writes.
+  this.style.display=this._allowed===false&&this._hass?.user?.is_admin!==true?"none":"";
   const t=TEXT[this._lang()],device=this.selected(),root=this.shadowRoot;
   root.replaceChildren();
   const style=tag("style");style.textContent=STYLE;root.append(style);
