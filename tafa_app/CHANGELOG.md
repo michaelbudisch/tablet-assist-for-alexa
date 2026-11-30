@@ -1,3 +1,11 @@
+## 0.4.95
+
+- HA-Integration 0.5.26 / Device Bridge 1.3.5 (Quellcode): Zentrale Tablet-Einstellungen im bestehenden Control Center erweitert. Pro Gerät werden intelligente Anschlussfragen (Anzahl und Antwortfenster), Audio/Bluetooth-Keep-Alive, Kameraintervall, Bewegung und Annäherung, Schwellwert/Nachlauf, Kameraseite, Anzeige, App-Sprache und Sprachdiagnose verwaltet.
+- Alle neuen Einstellungen sind als native Home-Assistant-Zahl-, Schalter- oder Auswahlentitäten verfügbar; der Tabletname ist zusätzlich über eine Textentität sowie im bestehenden Admin-Control-Center veränderbar.
+- Das authentifizierte, gerätegebundene WebSocket-Abonnement synchronisiert die Einstellungen live mit Android; bei Verbindungsverlust wird per REST nachgeglichen. Auch ein Tablet mit laufendem Audio-Dienst und deaktiviertem Rufwortdienst kann Einstellungen empfangen.
+- Bewusst gesetzte Anschlussfragenlimits in HA sind ab Device Bridge 1.3.5 maßgeblich; -1 behält den lokalen Altmodus bei.
+- Android-Systemberechtigungen, Tokens und der Start bzw. automatische Start einer Kamera bleiben aus Sicherheitsgründen lokal. Kamera-Einstellungen starten keine Kamera. Die Android-Version benötigt einen separat signierten APK-Build; das Git-Update ersetzt keine installierte Device Bridge.
+
 ## 0.4.94
 
 - HA-Integration **0.5.25**: Die bestehende Sprachdiagnose erfasst jetzt auch native Rufworterkennungen der Android Device Bridge (akzeptiert, abgelehnt, Sperrzeit, anderer Raum gewann), sowie **tatsächlich bestätigte Schaltaktionen** aus dem vorhandenen HA-Zustandswechsel-Bridge. Keine Geräteaktion wird allein aus gesprochenem Text als erfolgreich markiert.
