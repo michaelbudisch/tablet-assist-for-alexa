@@ -82,6 +82,14 @@ class WakeDevices:
         self.pending_controls = {}  # Revision and HA monotonic dispatch timestamp.
         self.control_metrics = {}  # Only non-sensitive, volatile ACK diagnostics.
 
+    def record_wake_diagnostic(self, identifier, *, status="ok", reason="accepted",
+                               origin="native"):
+        """Only fixed metadata; no wake phrase, microphone data or transcript."""
+        diagnostics = self.hass.data.get(DOMAIN, {}).get("voice_diagnostics")
+        if diagnostics is not None:
+            diagnostics.record("wakeword", backend="android_" + origin,
+                               device_id=identifier, status=status, reason=reason)
+
     def fresh_approach(self, identifier):
         value = self.approach.get(identifier)
         return value if value and 0 <= time.monotonic() - value["seen"] < 8 else None
@@ -297,6 +305,10 @@ class WakeDevices:
                             "device_id": identifier, "room": device["room"],
                             "wakeword": detected, "timestamp_ms": int(now * 1000),
                         })
+                        self.record_wake_diagnostic(identifier, origin="native")
+                    else:
+                        self.record_wake_diagnostic(identifier, origin="native",
+                                                    status="miss", reason="cooldown")
                 self.telemetry[identifier] = merged
                 if "control_channel" in sanitized:
                     self.control_metrics.setdefault(identifier, {})["channel"] = sanitized["control_channel"]
@@ -308,12 +320,18 @@ class WakeDevices:
                 if word not in WAKEWORDS or type(stamp) not in (int, float):
                     raise ValueError("Invalid wake event")
                 if abs(time.time() * 1000 - stamp) > 15000:
+                    self.record_wake_diagnostic(identifier, origin="legacy", status="miss",
+                                                reason="stale")
                     return {"accepted": False, "reason": "stale"}
                 selected = device["word"]
                 if selected != "Alle drei" and selected != word and not (
                         selected == "Jarvis" and word == "Hey Jarvis"):
+                    self.record_wake_diagnostic(identifier, origin="legacy", status="miss",
+                                                reason="wrong_phrase")
                     return {"accepted": False, "reason": "wrong_phrase"}
                 if device["muted"]:
+                    self.record_wake_diagnostic(identifier, origin="legacy", status="miss",
+                                                reason="muted")
                     return {"accepted": False, "reason": "muted"}
                 event = {"source": "android_echo_relay", "version": 3,
                          "device_id": identifier, "room": device["room"],
@@ -322,11 +340,14 @@ class WakeDevices:
                 self.hass.bus.async_fire("tafa_android_wakeword", tafa_event)
                 now = time.monotonic()
                 if now - self.last_wake < 3.0:
+                    self.record_wake_diagnostic(identifier, origin="legacy", status="miss",
+                                                reason="other_device_won")
                     return {"accepted": False, "reason": "other_device_won"}
                 self.last_wake = now
                 self.telemetry.setdefault(identifier, {})["last_wake"] = int(time.time())
                 self.changed(identifier)
                 self.hass.bus.async_fire("tafa_android_wakeword_routed", tafa_event)
+                self.record_wake_diagnostic(identifier, origin="legacy")
                 return {"accepted": True}
             raise ValueError("Unknown action")
 

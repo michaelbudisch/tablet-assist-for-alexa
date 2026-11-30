@@ -19,6 +19,7 @@ async def voice_diagnostics_command(hass, connection, msg):
         "items": store.snapshot(msg["limit"]),
         "retention_seconds": store.ttl_seconds,
         "capacity": store.capacity,
-        "correlation_note": "STT/TTS without stable request IDs are separate events.",
+        "correlation_note": "Wakeword, STT, native state confirmation and TTS remain separate unless a shared request ID exists.",
         "transcripts_stored": False,
+        "statistics": store.statistics(),
     })

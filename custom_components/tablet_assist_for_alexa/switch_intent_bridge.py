@@ -76,6 +76,12 @@ def setup_switch_intent_bridge(hass):
             return
         route["seen"].add(entity_id)
         route["context_id"] = context.id
+        # Record only *confirmed* HA state changes matched to a paired
+        # authenticated TAFA wake. Never infer success from the spoken text.
+        diagnostics = data.get("voice_diagnostics")
+        if diagnostics is not None:
+            diagnostics.record("action", backend="native_assist",
+                               device_id=route["device_id"], reason="state_confirmed")
         confirmation = {
             "source": "native_assist",
             "entity_id": entity_id,
