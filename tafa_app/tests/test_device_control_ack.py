@@ -50,6 +50,7 @@ def load_controller():
         **assignments,
         "asyncio":asyncio,
         "time":time,
+        "DOMAIN":"tablet_assist_for_alexa",
         "SIGNAL":"changed",
         "SETTINGS_SIGNAL":"settings",
         "REGISTERED_SIGNAL":"registered",
