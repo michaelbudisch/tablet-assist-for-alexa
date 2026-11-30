@@ -28,3 +28,18 @@ Optional: **00-Konfiguration.bat** nur für die fehlende `.env`, **05-Vision-Ein
 **Sicherheit:** Worker-Dienste nur im vertrauenswürdigen LAN, keine Internet-Portfreigaben; `.env`, JSON/TXT mit privaten IPs lokal halten. Bei Updates bleiben vorhandene `.env` und Modell-Volumes bestehen.
 
 [Änderungen DE](docs/CHANGELOG.de.md) · [Changelog EN](docs/CHANGELOG.md)
+
+
+## GPU-Speicher prüfen (ohne Änderungen an Modellen)
+
+Unter Windows **07-GPU-Speicherdiagnose.bat** ausführen. Die neue Funktion schreibt
+`GPU-Speicherbericht.txt` im Worker-Ordner und zeigt die tatsächlich geladenen
+Ollama-Modelle (`ollama ps`), NVIDIA-VRAM gesamt, mögliche GPU-Prozesse und
+die laufenden Docker-Dienste. Sie verändert weder Container noch Sprachmodelle,
+Audio-/Vision-Einstellungen, Keep-Alive oder die HA-Konfiguration.
+
+Hinweis: Windows-WDDM zeigt die GPU-Prozessbelegung mit `nvidia-smi`
+teilweise als `N/A`; `docker stats` misst **RAM und nicht VRAM**.
+Nur zusammen mit dem Task-Manager und den Modellgrößen lässt sich der
+VRAM-Bedarf einzelner Dienste sicher zuordnen. Vergleiche Leerlauf mit einem
+Zeitpunkt unmittelbar nach einer normalen Sprach- oder Kameraanfrage.
