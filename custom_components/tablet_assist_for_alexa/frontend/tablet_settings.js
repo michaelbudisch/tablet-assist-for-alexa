@@ -123,7 +123,7 @@ class TafaTabletSettingsCard extends HTMLElement {
     this._selected=this._devices[0]?.device_id||"";
    }
    this._loaded=true;this._message="";
-  }catch(e){this._loaded=false;this._message=String(e?.message||e).slice(0,200);}
+  }catch(e){this._loaded=false;if(this._hass?.user?.is_admin!==true)this._allowed=false;this._message=String(e?.message||e).slice(0,200);}
   finally{this._loading=false;this.render();}
  }
  _lang(){return String(this._hass?.locale?.language||this._hass?.language||"de").startsWith("de")?"de":"en";}
@@ -196,7 +196,10 @@ class TafaTabletSettingsCard extends HTMLElement {
   this._ambientEditor=null;
   // Do not display a second settings UI when the admin has disabled access.
   // The backend independently enforces the flag on dashboard configuration writes.
-  this.style.display=this._allowed===false&&this._hass?.user?.is_admin!==true?"none":"";
+  const forbidden=this._allowed===false&&this._hass?.user?.is_admin!==true;
+  this.style.display=forbidden?"none":"";
+  const wrapper=this.closest("details");
+  if(wrapper?.querySelector("tafa-tablet-settings-card")===this)wrapper.hidden=forbidden;
   const t=TEXT[this._lang()],device=this.selected(),root=this.shadowRoot;
   root.replaceChildren();
   const style=tag("style");style.textContent=STYLE;root.append(style);
