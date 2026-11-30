@@ -51,6 +51,8 @@ public class AudioService extends Service {
         return thread;
     });
     private volatile boolean tabletEnrolled=false;
+    private NativeSettingsSocket playerSettings;
+    private long playerSettingsFullSyncAt=0;
     private StreamingSession streaming;
     private Runnable streamWatchdog;
     volatile boolean active=false,busy=false; volatile String id="", cachedStatus="";
@@ -108,7 +110,7 @@ public class AudioService extends Service {
             // The first successful room connection is sufficient to enroll
             // this tablet, even if native wakeword is not yet enabled.
             enrollmentIo.scheduleWithFixedDelay(this::syncTabletEnrollment,
-                2,20,TimeUnit.SECONDS);
+                2,5,TimeUnit.SECONDS);
         }catch(Exception e){ui="credentials_error";stopSelf();}
         return START_NOT_STICKY;
     }
@@ -128,6 +130,7 @@ public class AudioService extends Service {
                 tabletEnrolled=true;
             }
             try{WakePilotSettings.syncAudioOutput(this);}catch(Exception ignored){/* Local playback remains usable with older HA versions. */}
+            syncPlayerSettings();
             // Only the wakeword service should report live mic state when it
             // is running. Audio-only tablets still publish online telemetry.
             if(!WakeWordService.running){
@@ -141,6 +144,41 @@ public class AudioService extends Service {
                 "Noncritical HA device enrollment retry: "+error.getClass().getSimpleName());
         }
     }
+    /** Audio-only tablets also receive the full per-device config over WS.
+     * When the WakeWordService runs it owns this subscription instead.
+     */
+    private void syncPlayerSettings(){
+        if(WakeWordService.running){
+            if(playerSettings!=null){playerSettings.close();playerSettings=null;}
+            return;
+        }
+        if(playerSettings==null){
+            playerSettings=new NativeSettingsSocket(this,new NativeSettingsSocket.Listener(){
+                @Override public void onReady(){playerSettingsFullSyncAt=0;}
+                @Override public void onSettings(JSONObject device){
+                    main.post(()->{
+                        if(!active||WakeWordService.running)return;
+                        WakePilotSettings.applyDeviceSettings(AudioService.this,device);
+                        int revision=device.optInt("revision",-1);
+                        if(revision>=0&&!enrollmentIo.isShutdown())enrollmentIo.execute(()->{
+                            try{WakePilotSettings.acknowledge(AudioService.this,revision,"websocket");}
+                            catch(Exception ignored){}
+                        });
+                    });
+                }
+            });
+        }
+        playerSettings.connectIfNeeded();
+        // REST remains a complete recovery path when the authenticated socket is down.
+        if(!playerSettings.isSubscribed()&&SystemClock.elapsedRealtime()-playerSettingsFullSyncAt>=12000){
+            try{
+                WakePilotSettings.Snapshot settings=WakePilotSettings.readFull(this);
+                playerSettingsFullSyncAt=SystemClock.elapsedRealtime();
+                WakePilotSettings.acknowledge(this,settings.revision,"poll");
+            }catch(Exception ignored){/* Try again while the player remains enrolled. */}
+        }
+    }
+
     private JSONObject roomApi(JSONObject body)throws Exception {
         HttpURLConnection c=connection("/api/tablet_assist_for_alexa/room_audio","POST");
         try{
@@ -349,5 +387,5 @@ public class AudioService extends Service {
     private void finish(String result){if(!busy)return;
         if(activeProbe!=null&&"done".equals(result))activeProbe.mark(VoiceTrace.Point.PLAYBACK_END);
         activeProbe=null;fileUnmutePosition=-1;main.removeCallbacks(routeCheck);if(streamWatchdog!=null)main.removeCallbacks(streamWatchdog);streamWatchdog=null;StreamingSession current=streaming;streaming=null;pcmOutput=null;if(current!=null)current.cancel();if(player!=null){try{player.setVolume(0,0);player.release();}catch(Exception ignored){}player=null;}if(focus!=null){am.abandonAudioFocusRequest(focus);focus=null;}if(file!=null){file.delete();file=null;}audible=false;seeked=false;preferredAccepted=false;preferredId=-1;routeAttempts=0;routeRetryAt=0;checkUntil=0;playUntil=0;String ended=id;busy=false;heartbeat=System.currentTimeMillis();roomTerminal=ended+"|"+result;state(ended+"|"+result);if(active)pollWakeup.request();}
-    @Override public void onDestroy(){AudioOutputMode.prefs(this).unregisterOnSharedPreferenceChangeListener(outputPreferenceListener);active=false;running=false;haConnected=false;enrollmentIo.shutdownNow();if(keepalive!=null)keepalive.close();finish("cancelled");try{io.execute(()->{try{if(!roomSession.isEmpty())roomApi(new JSONObject().put("action","disconnect").put("session",roomSession));}catch(Exception ignored){}});}catch(RejectedExecutionException ignored){}io.shutdown();main.removeCallbacksAndMessages(null);ui="stopped";stopForeground(true);super.onDestroy();}
+    @Override public void onDestroy(){AudioOutputMode.prefs(this).unregisterOnSharedPreferenceChangeListener(outputPreferenceListener);active=false;running=false;haConnected=false;enrollmentIo.shutdownNow();if(keepalive!=null)keepalive.close();if(playerSettings!=null){playerSettings.close();playerSettings=null;}finish("cancelled");try{io.execute(()->{try{if(!roomSession.isEmpty())roomApi(new JSONObject().put("action","disconnect").put("session",roomSession));}catch(Exception ignored){}});}catch(RejectedExecutionException ignored){}io.shutdown();main.removeCallbacksAndMessages(null);ui="stopped";stopForeground(true);super.onDestroy();}
 }

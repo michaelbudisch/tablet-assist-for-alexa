@@ -71,6 +71,10 @@ class TestDeviceSettingsWS(unittest.TestCase):
         self.assertEqual(conn.events[0][1]["revision"],4)
         self.assertNotIn("secret_token",str(conn.events))
         self.assertNotIn("user_id",str(conn.events))
+        self.assertEqual(conn.events[0][1]["followup_wait_ms"],6000)
+        self.assertEqual(conn.events[0][1]["camera_refresh_seconds"],2)
+        self.assertEqual(conn.events[0][1]["camera_approach"],False)
+        self.assertIn("keepalive_enabled",conn.events[0][1])
         self.devices[self.a]["muted"]=True
         self.listeners[0][1](self.b)
         self.assertEqual(len(conn.events),1)

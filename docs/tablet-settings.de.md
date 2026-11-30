@@ -59,3 +59,12 @@ erreichbar. Sie darf nicht nach außen weitergeleitet werden.
   öffnen und das Control Center samt Intent-Editor testen.
 - Mit deaktiviertem Haken prüfen, dass ein Nichtadmin keine
   GET-/POST-Funktion des Control Centers erreicht.
+
+
+## Zentrale Tablet-Einstellungen ab Android 1.3.5
+
+Im TAFA Control Center sind pro Tablet Einstellungen für Sprache, Anschlussfragen und Wartezeit, Mikrofon, Bluetooth-Keep-Alive, Kameraintervall, Bewegung, Annäherungserkennung, Schwelle, Nachlaufzeit, Kameraseite, Display und lokale Sprachdiagnose einstellbar. Administratoren können auch den Tablet-Namen ändern. Zusätzlich werden die Werte als Home-Assistant-Entitäten (Text, Zahl, Auswahl, Schalter) bereitgestellt, damit autorisierte KI/MCP-Aktionen sie verändern können.
+
+Die Android Device Bridge ab 1.3.5 abonniert Änderungen per authentifiziertem, gerätegebundenem WebSocket. Fällt dieser aus, gleicht sie die Einstellungen über REST ab. Der aktive Audio-Dienst empfängt Änderungen selbst dann, wenn die Rufworterkennung ausgeschaltet ist. Gerätezuordnung, Token, Systemberechtigungen und Kamerastart bleiben aus Sicherheitsgründen lokal. Kamera-Einstellungen starten keine Kamera; die Kameraseite wird beim nächsten bewussten Start angewandt. Eine andere App-Sprache wird nach erneutem Öffnen sichtbar.
+
+Ein Control Center-Wert `followup_limit` von 0 bis 100 ist auf Android 1.3.5 maßgebend. -1 bleibt ein Legacy-Rückfall auf den lokalen Wert. `followup_wait_ms` kann zentral auf 2 bis 6 Sekunden eingestellt werden. Eine Änderung am GitHub-Quellcode ersetzt kein signiertes Android-Update.

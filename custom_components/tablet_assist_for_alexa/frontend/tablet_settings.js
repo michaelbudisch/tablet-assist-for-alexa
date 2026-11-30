@@ -6,31 +6,49 @@ const API="tablet_assist_for_alexa/wake_devices";
 const ACCESS="tablet_assist_for_alexa/tablet_settings_access";
 const AMBIENT="/tablet_assist_for_alexa/ambient_profiles_client.js?v=0.5.24";
 const FIELDS=[
+ ["room","Tabletname","text",1,48],
  ["word","Rufwort","select",[["Jarvis","Jarvis"],["Hey Jarvis","Hey Jarvis"],["Alexa","Alexa"],["Alle drei","Alle drei"]]],
  ["voice_mode","Mikrofonmodus","select",[["mute","Aus"],["wake","Rufwort"],["continuous","Dauerbetrieb"]]],
- ["audio_output_mode","Audioausgabe","select",[["auto","Automatisch"],["bluetooth","Bluetooth"],["tablet","Tablet"]]],
- ["followup_limit","Anschlussfragen ohne erneutes Rufwort","number",-1,100,1],
+ ["followup_limit","Anschlussantworten ohne Rufwort","number",-1,100,1],
+ ["followup_wait_ms","Wartezeit auf Anschlussantwort (ms)","number",2000,6000,1000],
  ["mic_gain","Mikrofonverstärkung (%)","number",50,200,5],
- ["strict","Rufwort-Erkennung (1 = tolerant, 3 = streng)","number",1,3,1],
+ ["strict","Rufwort-Erkennung (1–3)","number",1,3,1],
  ["cooldown","Sperrzeit nach Aktivierung (s)","number",3,30,1],
  ["hold","Rufwort-Empfindlichkeit (%)","number",10,90,1],
  ["pause_ms","Ende der Sprechpause (ms)","number",900,3200,100],
+ ["audio_output_mode","Audioausgabe","select",[["auto","Automatisch"],["bluetooth","Bluetooth"],["tablet","Tablet"]]],
+ ["keepalive_enabled","Bluetooth Keep-Alive","check"],
+ ["camera_refresh_seconds","Kameraintervall","select",[[1,"1 Sekunde"],[2,"2 Sekunden"],[3,"3 Sekunden"],[5,"5 Sekunden"],[10,"10 Sekunden"]]],
+ ["camera_motion","Bewegungserkennung","check"],
+ ["camera_approach","Annäherungserkennung","check"],
+ ["approach_threshold","Annäherung Schwelle (%)","number",15,60,5],
+ ["approach_hold","Annäherung Nachlauf (s)","number",2,10,1],
+ ["camera_lens","Kameraseite","select",[["auto","Automatisch"],["front","Vorne"],["back","Hinten"]]],
  ["brightness","Helligkeit (%)","number",1,100,1],
  ["screen_awake","Bildschirm eingeschaltet halten","check"],
- ["display_control_enabled","Display-Steuerung durch TAFA","check"]
+ ["display_control_enabled","Display-Steuerung durch TAFA","check"],
+ ["ui_language","Sprache der App","select",[["system","System"],["de","Deutsch"],["en","Englisch"]]],
+ ["voice_diagnostics_enabled","Lokale Sprachdiagnose","check"]
+];
+const GROUPS=[
+ ["Gerät (Administrator)",["room"]],
+ ["Sprache & Anschlussfragen",["word","voice_mode","followup_limit","followup_wait_ms","mic_gain","strict","cooldown","hold","pause_ms"]],
+ ["Audio",["audio_output_mode","keepalive_enabled"]],
+ ["Kamera & Annäherung",["camera_lens","camera_refresh_seconds","camera_motion","camera_approach","approach_threshold","approach_hold"]],
+ ["Anzeige & App",["brightness","screen_awake","display_control_enabled","ui_language","voice_diagnostics_enabled"]]
 ];
 const TEXT={de:{
  title:"TAFA · Tablet-Einstellungen",intro:"Einstellungen gelten nur für dein zugeordnetes Tablet. Andere Geräte, die Serverkonfiguration und Benutzerverwaltung bleiben geschützt.",
  none:"Diesem Home-Assistant-Benutzer ist noch kein TAFA-Tablet zugeordnet. Die erstmalige Kopplung erfolgt durch einen Administrator.",
  device:"Tablet auswählen",reload:"Aktualisieren",save:"Änderungen speichern",saved:"Einstellungen in Home Assistant gespeichert.",unchanged:"Keine Änderungen.",loading:"TAFA-Geräte werden geladen …",error:"TAFA-Geräte nicht erreichbar",ambient:"Ambient · Kalender und Annäherung",ambientIntro:"Kalender, Annäherungssensor, Anzeigezeit und Sensorknoten für dein Tablet verwalten.",
  admin:"Server-Einstellungen wie GPU, Integrationen und Raumzuordnung bleiben im Administrator-Control-Center.",
- mode:"-1 = unbegrenzt, 0 = keine Anschlussfragen",pending:"Einstellungen werden gespeichert …",offline:"Gerät offline · Einstellungen werden bei der nächsten Verbindung übernommen."},
+ mode:"-1 = bisherige App-Einstellung, 0 = keine Anschlussfragen. Die KI entscheidet über continue_conversation; dieser Wert ist nur die Obergrenze.",pending:"Einstellungen werden gespeichert …",offline:"Gerät offline · Einstellungen werden bei der nächsten Verbindung übernommen."},
  en:{
  title:"TAFA · Tablet settings",intro:"Settings apply only to your paired tablet. Other devices, server configuration and users remain protected.",
  none:"No TAFA tablet is assigned to this Home Assistant user. An administrator must first pair it.",
  device:"Select tablet",reload:"Refresh",save:"Save changes",saved:"Settings saved in Home Assistant.",unchanged:"No changes.",loading:"Loading TAFA devices …",error:"Cannot reach TAFA devices",ambient:"Ambient · Calendar and presence",ambientIntro:"Configure calendar, proximity sensor, display duration and sensor nodes for your tablet.",
  admin:"Server settings such as GPU, integrations and room assignments remain administrator-only.",
- mode:"-1 = unlimited, 0 = no follow-up questions",pending:"Saving settings …",offline:"Device offline · Settings apply on reconnect."}
+ mode:"-1 = legacy app fallback; 0 = disabled. HA decides when to listen; this is only the ceiling.",pending:"Saving settings …",offline:"Device offline · Settings apply on reconnect."}
 };
 const STYLE=[
  ":host{display:block;color:var(--primary-text-color,#e8f4fa);font:14px Roboto,Arial,sans-serif;--tafa-edge:var(--divider-color,#34465b);--tafa-card:var(--card-background-color,#1a2533)}",
@@ -52,9 +70,14 @@ function bounded(key,value){
  const schema=FIELDS.find(f=>f[0]===key);
  if(!schema)throw Error("Unsupported field");
  if(schema[2]==="check")return Boolean(value);
+ if(schema[2]==="text"){
+  const trimmed=String(value).trim();
+  if(trimmed.length<schema[3]||trimmed.length>schema[4])throw Error("Invalid "+key);
+  return trimmed;
+ }
  if(schema[2]==="select"){
-  if(!schema[3].some(option=>option[0]===value))throw Error("Invalid "+key);
-  return value;
+  if(!schema[3].some(option=>String(option[0])===String(value)))throw Error("Invalid "+key);
+  return key==="camera_refresh_seconds"?Number(value):value;
  }
  const n=Number(value);
  if(!Number.isInteger(n)||n<schema[3]||n>schema[4])throw Error("Invalid "+key);
@@ -144,6 +167,7 @@ class TafaTabletSettingsCard extends HTMLElement {
   const settings={};
   for(const field of FIELDS){
    const key=field[0];
+   if(key==="room"&&!this._hass?.user?.is_admin)continue;
    const input=this.shadowRoot.querySelector('[data-setting="'+key+'"]');
    if(!input)continue;
    const val=bounded(key,field[2]==="check"?input.checked:input.value);
@@ -223,16 +247,24 @@ class TafaTabletSettingsCard extends HTMLElement {
   }
   box.append(select);
   if(!device.online)box.append(tag("p","muted small",t.offline));
-  const grid=tag("div","fields");
-  for(const f of FIELDS){
+  for(const [sectionTitle,sectionKeys] of GROUPS){
+   if(sectionKeys.length===1&&sectionKeys[0]==="room"&&!this._hass?.user?.is_admin)continue;
+   const heading=tag("h3","",sectionTitle);heading.style.marginTop="18px";box.append(heading);
+   const grid=tag("div","fields");
+   for(const keyName of sectionKeys){
+    if(keyName==="room"&&!this._hass?.user?.is_admin)continue;
+    const f=FIELDS.find(field=>field[0]===keyName);
+    if(!f)continue;
    const key=f[0],label=tag("label","field"+(f[2]==="check"?" check":"")),name=tag("span","",f[1]);
    let input;
    if(f[2]==="select"){
     input=tag("select");
     const value=key==="voice_mode"&&device.muted?"mute":device[key];
-    for(const [v,title] of f[3]){const opt=tag("option","",title);opt.value=v;opt.selected=v===value;input.append(opt);}
+    for(const [v,title] of f[3]){const opt=tag("option","",title);opt.value=String(v);opt.selected=String(v)===String(value);input.append(opt);}
    }else if(f[2]==="check"){
     input=tag("input");input.type="checkbox";input.checked=Boolean(device[key]);
+   }else if(f[2]==="text"){
+    input=tag("input");input.type="text";input.maxLength=f[4];input.value=String(device[key]||"");
    }else{
     input=tag("input");input.type="number";input.min=String(f[3]);input.max=String(f[4]);input.step=String(f[5]);
     input.value=String(Number.isFinite(Number(device[key]))?device[key]:f[3]);
@@ -240,8 +272,11 @@ class TafaTabletSettingsCard extends HTMLElement {
    input.dataset.setting=key;
    if(f[2]==="check")label.append(input,name);else label.append(name,input);
    grid.append(label);
+   }
+   box.append(grid);
   }
-  box.append(grid,tag("p","muted small",t.mode));
+  box.append(tag("p","muted small",t.mode));
+  box.append(tag("p","muted small","Kamera-Aufnahme und Android-Berechtigungen müssen weiterhin direkt am Tablet aktiviert werden. Diese Einstellungen starten keine Kamera."));
   const actions=tag("div","actions"),save=tag("button","primary",t.save);
   save.type="button";save.dataset.tafaAction="save";save.disabled=this._saving;
   actions.append(save);box.append(actions);

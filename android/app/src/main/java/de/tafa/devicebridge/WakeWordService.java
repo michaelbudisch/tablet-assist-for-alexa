@@ -206,22 +206,12 @@ public final class WakeWordService extends Service implements RecognitionListene
                 if(nextFollowups < -1 || nextFollowups > 100)return;
                 main.post(()->{
                     if(!enabled)return;
-                    AudioOutputMode.applyRemote(WakeWordService.this,update.optString(AudioOutputMode.KEY,""));
-                     boolean newWord=!wordChoice.equals(nextWord);
+                    boolean newWord=!wordChoice.equals(nextWord);
                     wordChoice=nextWord;
                     strictness=nextStrict;
                     cooldownSeconds=nextCooldown;
                     holdSeconds=nextHold;
-                    getSharedPreferences(MainActivity.PREF,0).edit()
-                        .putInt("native_followup_limit",nextFollowups)
-                        .putString("wake_choice",nextWord)
-                        .putInt("wake_strict",nextStrict)
-                        .putInt("wake_cooldown",nextCooldown)
-                        .putInt("wake_hold",nextHold)
-                        .putInt("native_pause_ms",nextPause)
-                        .putInt("mic_gain",nextGain)
-                        .putBoolean("wake_muted",nextMuted)
-                        .putString("native_voice_mode",nextMode).apply();
+                    WakePilotSettings.applyDeviceSettings(WakeWordService.this,update);
                     setVoiceSettings(nextMuted,nextMode);
                     acknowledgeSettings(revision,"websocket");
                     if(newWord&&!muted&&"wake".equals(voiceMode)&&nativeSession==null){

@@ -1,3 +1,12 @@
+# TAFA Device Bridge 1.3.5 — Home Assistant steuert Tablet-Einstellungen zentral
+
+- Per-Tablet-Parameter für Anschlussfragen, Kamera-Konfiguration, Annäherungserkennung, Bluetooth-Keep-Alive, UI-Sprache und Sprachdiagnose werden über denselben authentifizierten WebSocket empfangen. REST synchronisiert dieselben Felder bei Verbindungsabbruch und Neustart.
+- Home Assistant ist bei ausdrücklich eingestelltem Anschlussfragen-Limit maßgebend (einschließlich 0 = Aus); -1 bleibt die Legacy-App-Fallback-Einstellung. Die intelligente Entscheidung, *ob* eine Antwort erforderlich ist, kommt weiterhin aus dem TAFA-Gesprächsrouter.
+- Kameraeinstellungen ändern nie Android-Berechtigungen und starten keine Kamera. Die automatische Kameraaktivierung beim Verbinden bleibt aus Datenschutzgründen nur lokal am Gerät einstellbar. Ein Wechsel der Kameraseite greift beim nächsten expliziten Start der Kamera.
+- Lokale Änderungen an den unterstützten Einstellungen werden wieder mit HA abgeglichen. Der Tabletname ist zusätzlich im Control Center für Admins und als HA-Textentität verfügbar; er wird ohne Neukopplung synchronisiert. Dialoge, gespeicherte Anmeldedaten, Geräte-IDs und bisherige Kamera-Berechtigungen bleiben erhalten.
+- Auch wenn der Rufwortdienst nicht läuft, hält der aktive Audio-Dienst einen eigenen WS-Empfang bereit. Bei fehlender Verbindung synchronisiert er dieselben Werte über REST.
+- Der Quellstand 1.3.5 (Code 38) benötigt einen **neuen signierten Android-Build** mit dem vorhandenen Zertifikat; ein CI-Debug-APK ersetzt keine installierte signierte Version.
+
 # TAFA Device Bridge 1.3.4 — Anschlussantwort zuverlässig aufnehmen
 
 - Korrigiert die zu strenge Audio-Pegelschwelle der Folgeaufnahme. Zuvor konnten normale, etwas leisere Antworten als `native_no_speech` enden, bevor Whisper die Sprache erreichte. Der lokale Rauschfilter bleibt aktiv.

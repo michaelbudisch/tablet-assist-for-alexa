@@ -9,6 +9,9 @@ NUMBERS = {
     "pause_ms": ("Sprechpause (ms)", 900, 3200, 100),
     "mic_gain": ("Mikrofon-Verstärkung (%)", 50, 200, 10),
     "brightness": ("Displayhelligkeit (%)", 1, 100, 1),
+    "followup_wait_ms": ("Wartezeit Anschlussantwort (ms)", 2000, 6000, 1000),
+    "approach_threshold": ("Annäherung Schwelle (%)", 15, 60, 5),
+    "approach_hold": ("Annäherung Nachlauf (s)", 2, 10, 1),
 }
 class TabletNumber(TabletMixin, NumberEntity):
     def __init__(self, controller, device_id, key):

@@ -15,7 +15,10 @@ ID = re.compile(r"^[a-f0-9]{32}$")
 EDITABLE = frozenset({
     "word", "muted", "voice_mode", "audio_output_mode", "followup_limit",
     "mic_gain", "strict", "cooldown", "hold", "pause_ms", "brightness",
-    "screen_awake", "display_control_enabled",
+    "screen_awake", "display_control_enabled", "followup_wait_ms",
+    "keepalive_enabled", "camera_refresh_seconds", "camera_motion",
+    "camera_approach", "approach_threshold", "approach_hold", "camera_lens",
+    "voice_diagnostics_enabled", "ui_language",
 })
 
 def user_tablet_settings_enabled(hass, user):

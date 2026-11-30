@@ -57,6 +57,34 @@ class TabletFollowupLimit(TabletMixin, SelectEntity):
         await self.controller.set_value(self.device_id, "followup_limit", value)
 
 
+class TabletChoice(TabletMixin, SelectEntity):
+    """Central, typed options; each choice remains a distinct per-device HA entity."""
+    CHOICES = {
+        "audio_output_mode": ("Audioausgabe", {"Automatisch": "auto", "Bluetooth": "bluetooth", "Tablet": "tablet"}),
+        "camera_refresh_seconds": ("Kamera Bildintervall (s)", {str(n): n for n in (1, 2, 3, 5, 10)}),
+        "camera_lens": ("Kamera Auswahl", {"Automatisch": "auto", "Vorderseite": "front", "Rückseite": "back"}),
+        "ui_language": ("App Sprache", {"System": "system", "Deutsch": "de", "Englisch": "en"}),
+    }
+
+    def __init__(self, controller, device_id, key):
+        super().__init__(controller, device_id, key, self.CHOICES[key][0])
+        self._mapping = self.CHOICES[key][1]
+        self._attr_options = list(self._mapping)
+        self._attr_icon = "mdi:tune-variant"
+
+    @property
+    def current_option(self):
+        value = self.controller.devices.get(self.device_id, {}).get(self.key)
+        return next((label for label, raw in self._mapping.items() if raw == value), next(iter(self._mapping)))
+
+    async def async_select_option(self, option):
+        if option not in self._mapping:
+            raise ValueError("Invalid tablet option")
+        await self.controller.set_value(self.device_id, self.key, self._mapping[option])
+
+
 async def async_setup_entry(hass, entry, async_add_entities):
     setup_tablets(hass, entry, async_add_entities,
-                  lambda controller, device: [TabletWakeword(controller, device), TabletMicMode(controller, device), TabletFollowupLimit(controller, device)])
+                  lambda controller, device: [TabletWakeword(controller, device), TabletMicMode(controller, device),
+                                              TabletFollowupLimit(controller, device),
+                                              *[TabletChoice(controller, device, key) for key in TabletChoice.CHOICES]])

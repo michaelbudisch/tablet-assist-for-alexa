@@ -39,6 +39,17 @@ class TabletSettingsTests(unittest.TestCase):
         self.assertIn('"allow_user_tablet_settings": values.get("allow_user_tablet_settings", False)', speech)
         self.assertIn('"allow_user_tablet_settings")', app)
 
+    def test_all_remote_tablet_settings_have_ha_controls(self):
+        fields=(PACKAGE / "frontend" / "tablet_settings.js").read_text()
+        backend=(PACKAGE / "tablet_settings_access.py").read_text()
+        for name in ("followup_wait_ms", "keepalive_enabled", "camera_refresh_seconds",
+                     "camera_motion", "camera_approach", "approach_threshold",
+                     "approach_hold", "camera_lens", "ui_language",
+                     "voice_diagnostics_enabled"):
+            self.assertIn('["'+name+'"', fields)
+            self.assertIn('"'+name+'"',backend)
+        self.assertNotIn('["camera_on_connect"',fields)
+
     def test_bundle_mirror_is_in_sync(self):
         for file in ("__init__.py", "tablet_settings_access.py",
                      "app_settings.py", "frontend/tablet_settings.js", "frontend/dashboard.js"):

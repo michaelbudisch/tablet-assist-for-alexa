@@ -13,10 +13,10 @@ final class FollowupPolicy {
         return Math.max(0,Math.min(100,configured));
     }
     static int effectiveLimit(int local,int remote) {
-        int ceiling=localLimit(local);
-        if(remote==-1)return ceiling; // HA imposes no extra ceiling
-        int ha=Math.max(0,Math.min(100,remote));
-        return ceiling==-1?ha:Math.min(ceiling,ha);
+        // Explicit central Home Assistant choice is authoritative. -1 is the
+        // backwards-compatible fallback to the local tablet preference.
+        if(remote>=0)return Math.min(100,remote);
+        return localLimit(local);
     }
     static final String LOCAL_TIMEOUT_MS="local_followup_timeout_ms";
     static final int DEFAULT_TIMEOUT_MS=6000;

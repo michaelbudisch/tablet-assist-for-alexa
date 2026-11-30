@@ -3,7 +3,7 @@ import {model} from './dashboard_model.js?v=0.4.64';
 import {installTafaResponseOverlay} from './response_overlay.js?v=0.5.25';
 import {connectRingNotices,disconnectRingNotices} from './ring_ui.js?v=0.5.1';
 import './ambient_profiles_client.js?v=0.5.3';
-import './tablet_settings.js?v=0.5.25';
+import './tablet_settings.js?v=0.5.26';
 // The ambient visualizer is optional: failure to load must never block the dashboard.
 void import('./ambient_night.js?v=0.5.25').catch(e=>console.warn('TAFA Ambient: optional module unavailable',e));
 function makeDashboard(model){

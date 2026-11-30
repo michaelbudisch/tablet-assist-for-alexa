@@ -86,38 +86,68 @@ public class CameraActivity extends Activity implements TextureView.SurfaceTextu
         refreshRate.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){
             public void onNothingSelected(AdapterView<?> parent){}
             public void onItemSelected(AdapterView<?> parent,View view,int position,long id){
+                if(prefs.getInt(CameraRefresh.KEY,CameraRefresh.DEFAULT)==intervals[position])return;
                 prefs.edit().putInt(CameraRefresh.KEY,intervals[position]).apply();
+                syncSetting("camera_refresh_seconds",intervals[position]);
             }
         });
         CheckBox motion=findViewById(R.id.camera_motion);
         motion.setChecked(getSharedPreferences(MainActivity.PREF,0).getBoolean("camera_motion",false));
-        motion.setOnCheckedChangeListener((button,checked)->getSharedPreferences(MainActivity.PREF,0).edit().putBoolean("camera_motion",checked).apply());
+        motion.setOnCheckedChangeListener((button,checked)->{
+            var stored=getSharedPreferences(MainActivity.PREF,0);
+            if(stored.getBoolean("camera_motion",false)==checked)return;
+            stored.edit().putBoolean("camera_motion",checked).apply();
+            syncSetting("camera_motion",checked);
+        });
         findViewById(R.id.camera_relay_start).setOnClickListener(v->requestRelay());
         findViewById(R.id.camera_relay_stop).setOnClickListener(v->stopService(new Intent(this,CameraRelayService.class)));
         try {
             available=CameraPreviewController.lenses(this);
             ArrayList<String> labels=new ArrayList<>();
-            String saved=getSharedPreferences(MainActivity.PREF,0).getString("camera_lens_id","");
+            var stored=getSharedPreferences(MainActivity.PREF,0);
+            String saved=stored.getString("camera_lens_id","");
+            String remoteSide=stored.getString("camera_lens","auto");
             int selected=0;
             for(int i=0;i<available.size();i++){
                 CameraPreviewController.Lens lens=available.get(i);
                 int label=lens.facing==CameraCharacteristics.LENS_FACING_FRONT?R.string.camera_front:
                         lens.facing==CameraCharacteristics.LENS_FACING_BACK?R.string.camera_rear:R.string.camera_external;
                 labels.add(getString(label)+" · "+(i+1));
-                if(lens.id.equals(saved))selected=i;
+                if(("auto".equals(remoteSide)&&lens.id.equals(saved))||
+                   ("front".equals(remoteSide)&&lens.facing==CameraCharacteristics.LENS_FACING_FRONT)||
+                   ("back".equals(remoteSide)&&lens.facing==CameraCharacteristics.LENS_FACING_BACK))selected=i;
             }
             lenses.setAdapter(BridgeChoices.create(this,labels));
+            if(!available.isEmpty() && saved.isEmpty())
+                stored.edit().putString("camera_lens_id",available.get(selected).id).apply();
             lenses.setSelection(selected);
             lenses.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){
                 public void onNothingSelected(AdapterView<?> parent){}
                 public void onItemSelected(AdapterView<?> parent,View view,int position,long id){
-                    getSharedPreferences(MainActivity.PREF,0).edit().putString("camera_lens_id",available.get(position).id).apply();
+                    CameraPreviewController.Lens chosen=available.get(position);
+                    var config=getSharedPreferences(MainActivity.PREF,0);
+                    String side=chosen.facing==CameraCharacteristics.LENS_FACING_FRONT?"front":
+                        chosen.facing==CameraCharacteristics.LENS_FACING_BACK?"back":"auto";
+                    if(!chosen.id.equals(config.getString("camera_lens_id","")))
+                        config.edit().putString("camera_lens_id",chosen.id).apply();
+                    if(!side.equals(config.getString("camera_lens","auto"))){
+                        config.edit().putString("camera_lens",side).apply();
+                        syncSetting("camera_lens",side);
+                    }
                 }
             });
             if(available.isEmpty()){status.setText(R.string.camera_unavailable);findViewById(R.id.camera_start).setEnabled(false);}
         }catch(Exception error){status.setText(R.string.camera_error);findViewById(R.id.camera_start).setEnabled(false);}
         displays=getSystemService(DisplayManager.class);
     }
+    private void syncSetting(String key,Object value){
+        Thread worker=new Thread(()->{
+            try{WakePilotSettings.write(this,key,value);}
+            catch(Exception e){android.util.Log.w("TAFACamera","HA tablet setting unavailable",e);}
+        },"TAFA-Camera-Settings");
+        worker.setDaemon(true);worker.start();
+    }
+
     private void requestStart(){
         if(available.isEmpty()||!visible||CameraRelayService.running)return;
         if(checkSelfPermission(Manifest.permission.CAMERA)!=PackageManager.PERMISSION_GRANTED){

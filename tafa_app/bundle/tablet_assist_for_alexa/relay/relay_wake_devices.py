@@ -25,12 +25,16 @@ DEVICE_ID = re.compile(r"^[a-f0-9]{32}$")
 WAKEWORDS = {"Hey Jarvis", "Jarvis", "Alexa"}
 CHOICES = {"Hey Jarvis", "Jarvis", "Alexa", "Alle drei"}
 DEFAULTS = {"muted": False, "voice_mode": "wake", "audio_output_mode": "auto", "word": "Hey Jarvis", "room": "TAFA Tablet",
-            "strict": 1, "cooldown": 12, "hold": 50, "followup_limit": -1,
-            "pause_ms": 1700, "mic_gain": 100, "brightness": 80,
-            "screen_awake": True, "display_control_enabled": False}
+            "strict": 1, "cooldown": 12, "hold": 50, "followup_limit": 3,
+            "followup_wait_ms": 6000, "pause_ms": 1700, "mic_gain": 100,
+            "keepalive_enabled": False, "camera_refresh_seconds": 2, "camera_motion": False,
+            "camera_approach": False, "approach_threshold": 25, "approach_hold": 4,
+            "camera_lens": "auto", "voice_diagnostics_enabled": True, "ui_language": "system",
+            "brightness": 80, "screen_awake": True, "display_control_enabled": False}
 VALID = {"followup_limit": (-1, 100), "strict": (1, 3), "cooldown": (3, 30), "hold": (10, 90),
          "pause_ms": (900, 3200), "mic_gain": (50, 200),
-         "brightness": (1, 100)}
+         "followup_wait_ms": (2000, 6000), "approach_threshold": (15, 60),
+         "approach_hold": (2, 10), "brightness": (1, 100)}
 TELEMETRY = {"wake_status", "microphone", "audio", "bluetooth", "battery",
              "app_version", "display", "control_channel", "local_followup_limit"}
 
@@ -153,17 +157,26 @@ class WakeDevices:
             raise ValueError("Invalid settings")
         cleaned = {}
         for key, value in updates.items():
-            if key in ("muted", "screen_awake", "display_control_enabled") and type(value) is bool:
+            if key in ("muted", "screen_awake", "display_control_enabled",
+                       "keepalive_enabled", "camera_motion", "camera_approach",
+                       "voice_diagnostics_enabled") and type(value) is bool:
                 cleaned[key] = value
             elif key == "voice_mode" and type(value) is str and value in ("wake", "continuous"):
                 cleaned[key] = value
             elif key == "audio_output_mode" and type(value) is str and value in ("auto", "bluetooth", "tablet"):
                 cleaned[key] = value
+            elif key == "camera_lens" and type(value) is str and value in ("auto", "front", "back"):
+                cleaned[key] = value
+            elif key == "ui_language" and type(value) is str and value in ("system", "de", "en"):
+                cleaned[key] = value
+            elif key == "camera_refresh_seconds" and type(value) is int and value in (1, 2, 3, 5, 10):
+                cleaned[key] = value
             elif key == "word" and isinstance(value, str) and value in CHOICES:
                 cleaned[key] = value
             elif key == "room" and isinstance(value, str) and 0 < len(value.strip()) <= 48:
                 cleaned[key] = value.strip()
-            elif key in VALID and type(value) is int and VALID[key][0] <= value <= VALID[key][1]:
+            elif key in VALID and type(value) is int and VALID[key][0] <= value <= VALID[key][1] and (
+                    key != "followup_wait_ms" or value % 1000 == 0):
                 cleaned[key] = value
             else:
                 raise ValueError("Invalid setting: " + str(key)[:32])

@@ -155,7 +155,9 @@ public class MainActivity extends Activity {
         CheckBox keepalive = findViewById(R.id.keepalive);
         keepalive.setChecked(prefs.getBoolean("keepalive_enabled", false));
         keepalive.setOnCheckedChangeListener((button, enabled) -> {
+            if(prefs.getBoolean("keepalive_enabled",false)==enabled)return;
             prefs.edit().putBoolean("keepalive_enabled", enabled).apply();
+            remoteWakeSetting("keepalive_enabled",enabled);
             if (AudioService.running) startService(new Intent(this, AudioService.class).setAction("update_keepalive"));
         });
         initializeAudioOutput();
@@ -653,6 +655,7 @@ public class MainActivity extends Activity {
                 int value=followupValues[index];
                 if(value==preferences.getInt(FollowupPolicy.LOCAL_LIMIT,FollowupPolicy.DEFAULT_LOCAL_LIMIT))return;
                 preferences.edit().putInt(FollowupPolicy.LOCAL_LIMIT,value).apply();
+                remoteWakeSetting("followup_limit",value);
                 if(WakeWordService.running)
                     startService(new Intent(MainActivity.this,WakeWordService.class)
                         .setAction(WakeWordService.NATIVE_SETTINGS));
@@ -669,7 +672,9 @@ public class MainActivity extends Activity {
             @Override public void onStartTrackingTouch(SeekBar bar){}
             @Override public void onStopTrackingTouch(SeekBar bar){
                 int ms=FollowupPolicy.timeoutMs(2000+1000*bar.getProgress());
+                if(preferences.getInt(FollowupPolicy.LOCAL_TIMEOUT_MS,FollowupPolicy.DEFAULT_TIMEOUT_MS)==ms)return;
                 preferences.edit().putInt(FollowupPolicy.LOCAL_TIMEOUT_MS,ms).apply();
+                remoteWakeSetting("followup_wait_ms",ms);
             }
         });
         int value=Math.max(900,Math.min(3200,preferences.getInt("native_pause_ms",1700)));
@@ -888,6 +893,7 @@ public class MainActivity extends Activity {
         button.setOnClickListener(v -> {
             if (selected) return;
             getSharedPreferences(PREF, 0).edit().putString("ui_language", language).apply();
+            remoteWakeSetting("ui_language",language);
             if (AudioService.running) startService(new Intent(this, AudioService.class).setAction("refresh_ui"));
             if (CameraRelayService.running) startService(new Intent(this, CameraRelayService.class).setAction("refresh_ui"));
             recreate();
@@ -997,17 +1003,24 @@ public class MainActivity extends Activity {
         refreshSpinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){
             public void onNothingSelected(AdapterView<?> parent){}
             public void onItemSelected(AdapterView<?> parent,View view,int pos,long id){
+                if(prefs.getInt(CameraRefresh.KEY,CameraRefresh.DEFAULT)==seconds[pos])return;
                 prefs.edit().putInt(CameraRefresh.KEY,seconds[pos]).apply();
+                remoteWakeSetting("camera_refresh_seconds",seconds[pos]);
             }
         });
         ((CheckBox)findViewById(R.id.camera_motion)).setChecked(
                 prefs.getBoolean("camera_motion",false));
         ((CheckBox)findViewById(R.id.camera_motion)).setOnCheckedChangeListener(
-                (button,checked)->prefs.edit().putBoolean("camera_motion",checked).apply());
+                (button,checked)->{
+                    if(prefs.getBoolean("camera_motion",false)==checked)return;
+                    prefs.edit().putBoolean("camera_motion",checked).apply();
+                    remoteWakeSetting("camera_motion",checked);
+                });
         try {
             availableCameras=new ArrayList<>(CameraPreviewController.lenses(this));
             ArrayList<String> devices=new ArrayList<>();
             String saved=prefs.getString("camera_lens_id","");
+            String preferred=prefs.getString("camera_lens","auto");
             int chosenLens=0;
             for(int i=0;i<availableCameras.size();i++){
                 CameraPreviewController.Lens lens=availableCameras.get(i);
@@ -1016,16 +1029,29 @@ public class MainActivity extends Activity {
                         lens.facing==CameraCharacteristics.LENS_FACING_BACK?
                         R.string.camera_rear:R.string.camera_external;
                 devices.add(getString(name)+" · "+(i+1));
-                if(lens.id.equals(saved))chosenLens=i;
+                if(("auto".equals(preferred)&&lens.id.equals(saved))||
+                   ("front".equals(preferred)&&lens.facing==CameraCharacteristics.LENS_FACING_FRONT)||
+                   ("back".equals(preferred)&&lens.facing==CameraCharacteristics.LENS_FACING_BACK))chosenLens=i;
             }
             cameraLens.setAdapter(BridgeChoices.create(this,devices));
+            if(!devices.isEmpty() && saved.isEmpty())
+                prefs.edit().putString("camera_lens_id",availableCameras.get(chosenLens).id).apply();
             if(!devices.isEmpty()) cameraLens.setSelection(chosenLens);
             cameraLens.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){
                 public void onNothingSelected(AdapterView<?> parent){}
                 public void onItemSelected(AdapterView<?> parent,View view,int pos,long id){
-                    if(pos>=0&&pos<availableCameras.size())
-                        prefs.edit().putString("camera_lens_id",
-                                availableCameras.get(pos).id).apply();
+                    if(pos>=0&&pos<availableCameras.size()){
+                        CameraPreviewController.Lens chosen=availableCameras.get(pos);
+                        String side=chosen.facing==CameraCharacteristics.LENS_FACING_FRONT?"front":
+                            chosen.facing==CameraCharacteristics.LENS_FACING_BACK?"back":"auto";
+                        String former=prefs.getString("camera_lens","auto");
+                        if(!chosen.id.equals(prefs.getString("camera_lens_id","")))
+                            prefs.edit().putString("camera_lens_id",chosen.id).apply();
+                        if(!former.equals(side)){
+                            prefs.edit().putString("camera_lens",side).apply();
+                            remoteWakeSetting("camera_lens",side);
+                        }
+                    }
                 }
             });
         }catch(Exception error) {
@@ -1041,9 +1067,13 @@ public class MainActivity extends Activity {
         var prefs=getSharedPreferences(PREF,0);
         CheckBox enabled=findViewById(R.id.approach_enabled);
         enabled.setChecked(prefs.getBoolean(CameraApproach.ENABLED,false));
-        enabled.setOnCheckedChangeListener((v,on)->prefs.edit().putBoolean(CameraApproach.ENABLED,on).apply());
-        bindApproachChoice(R.id.approach_threshold,CameraApproach.THRESHOLD,new int[]{15,20,25,30,35,40,50,60},25,true);
-        bindApproachChoice(R.id.approach_hold,CameraApproach.HOLD,new int[]{2,3,4,5,8,10},4,false);
+        enabled.setOnCheckedChangeListener((v,on)->{
+            if(prefs.getBoolean(CameraApproach.ENABLED,false)==on)return;
+            prefs.edit().putBoolean(CameraApproach.ENABLED,on).apply();
+            remoteWakeSetting("camera_approach",on);
+        });
+        bindApproachChoice(R.id.approach_threshold,CameraApproach.THRESHOLD,new int[]{15,20,25,30,35,40,45,50,55,60},25,true);
+        bindApproachChoice(R.id.approach_hold,CameraApproach.HOLD,new int[]{2,3,4,5,6,7,8,9,10},4,false);
     }
     private void bindApproachChoice(int view,String key,int[] values,int fallback,boolean percent){
         var prefs=getSharedPreferences(PREF,0);
@@ -1055,7 +1085,11 @@ public class MainActivity extends Activity {
         spinner.setAdapter(BridgeChoices.create(this,labels));spinner.setSelection(chosen);
         spinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){
             public void onNothingSelected(AdapterView<?> parent){}
-            public void onItemSelected(AdapterView<?> parent,View view,int pos,long id){prefs.edit().putInt(key,values[pos]).apply();}
+            public void onItemSelected(AdapterView<?> parent,View view,int pos,long id){
+                if(prefs.getInt(key,fallback)==values[pos])return;
+                prefs.edit().putInt(key,values[pos]).apply();
+                remoteWakeSetting(key,values[pos]);
+            }
         });
     }
     private void requestCameraRelay() {
@@ -1079,10 +1113,55 @@ public class MainActivity extends Activity {
         }
     }
 
+    /** Keep the Android settings screen in sync with HA WebSocket/REST changes. */
+    private void refreshManagedTabletSettingsUi(){
+        var prefs=getSharedPreferences(PREF,0);
+        CheckBox keep=findViewById(R.id.keepalive);
+        boolean keepOn=prefs.getBoolean("keepalive_enabled",false);
+        if(keep.isChecked()!=keepOn)keep.setChecked(keepOn);
+        CheckBox motion=findViewById(R.id.camera_motion);
+        boolean motionOn=prefs.getBoolean("camera_motion",false);
+        if(motion.isChecked()!=motionOn)motion.setChecked(motionOn);
+        CheckBox near=findViewById(R.id.approach_enabled);
+        boolean nearOn=prefs.getBoolean(CameraApproach.ENABLED,false);
+        if(near.isChecked()!=nearOn)near.setChecked(nearOn);
+        Spinner follow=findViewById(R.id.native_followup_limit);
+        int remote=prefs.getInt("native_followup_limit",-1);
+        int desired=remote>=0?remote:prefs.getInt(FollowupPolicy.LOCAL_LIMIT,FollowupPolicy.DEFAULT_LOCAL_LIMIT);
+        int[] limits={0,1,2,3,4,5,6,7,8,9,10,20,50,100,-1};
+        for(int i=0;i<limits.length;i++)if(limits[i]==desired){
+            if(follow.getSelectedItemPosition()!=i)follow.setSelection(i);
+            break;
+        }
+        SeekBar wait=findViewById(R.id.native_followup_timeout_slider);
+        int ms=FollowupPolicy.timeoutMs(prefs.getInt(FollowupPolicy.LOCAL_TIMEOUT_MS,FollowupPolicy.DEFAULT_TIMEOUT_MS));
+        int progress=(ms-2000)/1000;
+        if(wait.getProgress()!=progress)wait.setProgress(progress);
+        Spinner refresh=findViewById(R.id.camera_refresh_rate);
+        int[] refreshOptions=CameraRefresh.options();
+        for(int i=0;i<refreshOptions.length;i++)if(refreshOptions[i]==prefs.getInt(CameraRefresh.KEY,CameraRefresh.DEFAULT)){
+            if(refresh.getSelectedItemPosition()!=i)refresh.setSelection(i);
+            break;
+        }
+        Spinner threshold=findViewById(R.id.approach_threshold);
+        int[] thresholds={15,20,25,30,35,40,45,50,55,60};
+        for(int i=0;i<thresholds.length;i++)if(thresholds[i]==prefs.getInt(CameraApproach.THRESHOLD,25)){
+            if(threshold.getSelectedItemPosition()!=i)threshold.setSelection(i);
+            break;
+        }
+        Spinner hold=findViewById(R.id.approach_hold);
+        int[] holds={2,3,4,5,6,7,8,9,10};
+        for(int i=0;i<holds.length;i++)if(holds[i]==prefs.getInt(CameraApproach.HOLD,4)){
+            if(hold.getSelectedItemPosition()!=i)hold.setSelection(i);
+            break;
+        }
+    }
+
     private void refreshStatus() {
         if(flowDiagnostics!=null)flowDiagnostics.refresh();
         refreshWakeConfigUi();
         refreshAudioOutputChoice();
+        refreshManagedTabletSettingsUi();
         refreshBridgeOverview();
         ((TextView)findViewById(R.id.camera_main_status)).setText(CameraActivity.relayMessage(this));
         boolean cameraRunning=CameraRelayService.running;

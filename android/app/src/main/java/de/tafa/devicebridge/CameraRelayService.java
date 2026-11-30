@@ -58,8 +58,21 @@ public class CameraRelayService extends Service {
             String device=prefs.getString("camera_device_id","");
             if(!device.matches("[a-f0-9]{32}")){device=UUID.randomUUID().toString().replace("-","");prefs.edit().putString("camera_device_id",device).apply();}
             upload=new CameraUploadClient(prefs.getString("base",""),MainActivity.decrypt(prefs.getString("secret","")),prefs.getString(MainActivity.HTTP_CONSENT,""),device);
+            java.util.List<CameraPreviewController.Lens> cameras=CameraPreviewController.lenses(this);
+            if(cameras.isEmpty())throw new IllegalStateException("camera_not_available");
+            String facing=prefs.getString("camera_lens","auto");
             lens=prefs.getString("camera_lens_id","");
-            if(lens.isEmpty())lens=CameraPreviewController.lenses(this).get(0).id;
+            if("front".equals(facing)||"back".equals(facing)){
+                int wanted="front".equals(facing)?
+                    android.hardware.camera2.CameraCharacteristics.LENS_FACING_FRONT:
+                    android.hardware.camera2.CameraCharacteristics.LENS_FACING_BACK;
+                lens="";
+                for(CameraPreviewController.Lens option:cameras)
+                    if(option.facing==wanted){lens=option.id;break;}
+                if(lens.isEmpty())throw new IllegalStateException("requested_camera_missing");
+            }else if(lens.isEmpty()||cameras.stream().noneMatch(option->option.id.equals(lens))){
+                lens=cameras.get(0).id;
+            }
             wake=getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"EchoRelay:Camera");
             active=true;running=true;sent=0;lastSent=0;status="camera_relay_starting";renewWake.run();
             main.postDelayed(this::open,500);

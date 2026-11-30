@@ -29,11 +29,13 @@ public class FollowupPolicyTest {
         assertFalse(FollowupPolicy.shouldContinue(false,true,0,-1));
         assertFalse(FollowupPolicy.shouldContinue(true,true,-1,-1));
     }
-    @Test public void homeAssistantCanOnlyLimit(){
+    @Test public void centralHomeAssistantLimitOverridesLocalLegacySetting(){
         assertEquals(2,FollowupPolicy.effectiveLimit(20,2));
         assertEquals(20,FollowupPolicy.effectiveLimit(20,-1));
         assertEquals(100,FollowupPolicy.effectiveLimit(-1,100));
         assertEquals(0,FollowupPolicy.effectiveLimit(-1,0));
+        assertEquals(3,FollowupPolicy.effectiveLimit(0,3)); // central HA can enable
+        assertEquals(0,FollowupPolicy.effectiveLimit(9,0)); // central HA can disable
         assertFalse(FollowupPolicy.shouldContinue(true,true,2,
             FollowupPolicy.effectiveLimit(-1,2)));
     }

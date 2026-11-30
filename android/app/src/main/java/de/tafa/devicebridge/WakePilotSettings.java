@@ -139,6 +139,7 @@ final class WakePilotSettings {
         ctx.getSharedPreferences(MainActivity.PREF,0).edit()
             .putBoolean("wake_muted",s.muted).putString("native_voice_mode",s.voiceMode)
             .putString("wake_choice",s.word)
+            .putString("wake_room_name",s.room)
             .putInt("wake_strict",s.strictness).putInt("wake_cooldown",s.cooldownSeconds)
             .putInt("wake_hold",s.holdSeconds)
             .putInt("native_followup_limit",s.followupLimit)
@@ -146,16 +147,76 @@ final class WakePilotSettings {
             .putInt("display_brightness",s.brightness)
             .putBoolean("screen_awake",s.screenAwake)
             .putBoolean("display_control_enabled",s.displayControl).apply();
-        applyDisplay(ctx,s);
+        applyExtraSettings(ctx,dev);
+        applyDisplay(ctx);
         return s;
+    }
+
+    /** Same complete, validated HA configuration for both player and wakeword WS. */
+    static void applyDeviceSettings(Context ctx,JSONObject device){
+        SharedPreferences.Editor preferences=ctx.getSharedPreferences(MainActivity.PREF,0).edit();
+        preferences.putBoolean("wake_muted",device.optBoolean("muted",false))
+            .putString("native_voice_mode",modeFor(device.optString("voice_mode","wake")))
+            .putString("wake_choice",choiceFor(device.optString("word","Hey Jarvis")))
+            .putString("wake_room_name",device.optString("tablet_name",
+                ctx.getSharedPreferences(MainActivity.PREF,0).getString("wake_room_name","TAFA Tablet")))
+            .putInt("wake_strict",clamp(device.optInt("strict",1),1,3))
+            .putInt("wake_cooldown",clamp(device.optInt("cooldown",12),3,30))
+            .putInt("wake_hold",clamp(device.optInt("hold",50),10,90))
+            .putInt("native_followup_limit",clamp(device.optInt("followup_limit",3),-1,100))
+            .putInt("native_pause_ms",clamp(device.optInt("pause_ms",1700),900,3200))
+            .putInt("mic_gain",clamp(device.optInt("mic_gain",100),50,200))
+            .putInt("display_brightness",clamp(device.optInt("brightness",80),1,100))
+            .putBoolean("screen_awake",device.optBoolean("screen_awake",true))
+            .putBoolean("display_control_enabled",device.optBoolean("display_control_enabled",false))
+            .apply();
+        AudioOutputMode.applyRemote(ctx,device.optString(AudioOutputMode.KEY,""));
+        applyExtraSettings(ctx,device);
+        applyDisplay(ctx);
+    }
+
+    /** Apply HA-owned settings for both the live WebSocket and REST recovery.
+     * Local camera capture remains explicitly started by the device owner.
+     * Credentials, Android permissions and camera auto-start are never remote commands.
+     */
+    static void applyExtraSettings(Context ctx,JSONObject device){
+        SharedPreferences prefs=ctx.getSharedPreferences(MainActivity.PREF,0);
+        SharedPreferences.Editor edit=prefs.edit();
+        if(device.has("followup_wait_ms"))edit.putInt(FollowupPolicy.LOCAL_TIMEOUT_MS,
+            FollowupPolicy.timeoutMs(device.optInt("followup_wait_ms",FollowupPolicy.DEFAULT_TIMEOUT_MS)));
+        if(device.has("keepalive_enabled"))edit.putBoolean("keepalive_enabled",device.optBoolean("keepalive_enabled",false));
+        if(device.has("camera_refresh_seconds"))edit.putInt(CameraRefresh.KEY,
+            CameraRefresh.normalize(device.optInt("camera_refresh_seconds",CameraRefresh.DEFAULT)));
+        if(device.has("camera_motion"))edit.putBoolean("camera_motion",device.optBoolean("camera_motion",false));
+        if(device.has("camera_approach"))edit.putBoolean(CameraApproach.ENABLED,device.optBoolean("camera_approach",false));
+        if(device.has("approach_threshold"))edit.putInt(CameraApproach.THRESHOLD,
+            clamp(device.optInt("approach_threshold",25),15,60));
+        if(device.has("approach_hold"))edit.putInt(CameraApproach.HOLD,
+            clamp(device.optInt("approach_hold",4),2,10));
+        if(device.has("camera_lens")){
+            String lens=device.optString("camera_lens","auto");
+            if(lens.equals("auto")||lens.equals("front")||lens.equals("back"))edit.putString("camera_lens",lens);
+        }
+        if(device.has("ui_language")){
+            String language=device.optString("ui_language","system");
+            if(language.equals("de")||language.equals("en")||language.equals("system"))
+                edit.putString("ui_language",language.equals("system")?"":language);
+        }
+        boolean diagnostics=device.optBoolean("voice_diagnostics_enabled",true);
+        boolean changed=device.has("voice_diagnostics_enabled")&&
+            diagnostics!=prefs.getBoolean(VoiceDiagnostics.ENABLED,true);
+        edit.apply();
+        if(changed)VoiceDiagnostics.enabled(ctx,diagnostics);
     }
 
     // WRITE_SETTINGS is explicitly opted into; brightness does not power down
     // or wake the physical screen, which remains under Android's control.
-    private static void applyDisplay(Context ctx,Snapshot s){
-        if(!s.displayControl||!Settings.System.canWrite(ctx))return;
+    static void applyDisplay(Context ctx){
+        SharedPreferences prefs=ctx.getSharedPreferences(MainActivity.PREF,0);
+        if(!prefs.getBoolean("display_control_enabled",false)||!Settings.System.canWrite(ctx))return;
         try{
-            int value=s.screenAwake?Math.max(1,Math.round(s.brightness*255f/100f)):1;
+            int brightness=clamp(prefs.getInt("display_brightness",80),1,100);
+            int value=prefs.getBoolean("screen_awake",true)?Math.max(1,Math.round(brightness*255f/100f)):1;
             Settings.System.putInt(ctx.getContentResolver(),Settings.System.SCREEN_BRIGHTNESS,value);
         }catch(SecurityException ignored){}
     }
@@ -176,7 +237,7 @@ final class WakePilotSettings {
         details.put("bluetooth",bluetooth?"connected":"disconnected");
         details.put("control_channel",channel);
         int local=FollowupPolicy.localLimit(ctx.getSharedPreferences(MainActivity.PREF,0)
-            .getInt(FollowupPolicy.LOCAL_LIMIT,0));
+            .getInt(FollowupPolicy.LOCAL_LIMIT,FollowupPolicy.DEFAULT_LOCAL_LIMIT));
         details.put("local_followup_limit",local);
         BatteryManager battery=(BatteryManager)ctx.getSystemService(Context.BATTERY_SERVICE);
         if(battery!=null){
@@ -240,8 +301,16 @@ final class WakePilotSettings {
             setting.put("voice_mode",value);
         }else if("word".equals(key)&&value instanceof String){
             setting.put("word",displayFor((String)value));
+        }else if(("keepalive_enabled".equals(key)||"camera_motion".equals(key)||
+                   "camera_approach".equals(key)||"voice_diagnostics_enabled".equals(key))&&value instanceof Boolean){
+            setting.put(key,value);
+        }else if(("camera_lens".equals(key)||"ui_language".equals(key))&&value instanceof String){
+            setting.put(key,value);
         }else if(("strict".equals(key)||"cooldown".equals(key)||"hold".equals(key)||
-                  "pause_ms".equals(key)||"mic_gain".equals(key)||"brightness".equals(key))&&value instanceof Number){
+                  "pause_ms".equals(key)||"mic_gain".equals(key)||"brightness".equals(key)||
+                  "followup_limit".equals(key)||"followup_wait_ms".equals(key)||
+                  "camera_refresh_seconds".equals(key)||"approach_threshold".equals(key)||
+                  "approach_hold".equals(key))&&value instanceof Number){
             setting.put(key,((Number)value).intValue());
         }else if("room".equals(key)&&value instanceof String){
             setting.put("room",value);

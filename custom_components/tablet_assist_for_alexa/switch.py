@@ -4,7 +4,11 @@ from .tablet_entities import TabletMixin, setup_tablets
 
 SWITCHES = {"muted": ("Mikrofon stumm", "mdi:microphone-off"),
             "screen_awake": ("Display hell", "mdi:tablet"),
-            "display_control_enabled": ("Displaysteuerung aktiv", "mdi:brightness-6")}
+            "display_control_enabled": ("Displaysteuerung aktiv", "mdi:brightness-6"),
+            "keepalive_enabled": ("Bluetooth Keep-Alive", "mdi:bluetooth"),
+            "camera_motion": ("Kamera Bewegungserkennung", "mdi:motion-sensor"),
+            "camera_approach": ("Kamera Annäherungserkennung", "mdi:face-recognition"),
+            "voice_diagnostics_enabled": ("Sprachdiagnose aktiv", "mdi:chart-timeline-variant")}
 class TabletSwitch(TabletMixin, SwitchEntity):
     def __init__(self, controller, device_id, key):
         super().__init__(controller, device_id, key, SWITCHES[key][0])

@@ -49,7 +49,7 @@ from homeassistant.components import websocket_api
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
-CONTROL_PLATFORMS = [Platform.SENSOR, Platform.SWITCH, Platform.NUMBER, Platform.SELECT]
+CONTROL_PLATFORMS = [Platform.SENSOR, Platform.SWITCH, Platform.NUMBER, Platform.SELECT, Platform.TEXT]
 PLATFORMS = [Platform.STT, Platform.TTS, Platform.CONVERSATION, Platform.CAMERA, Platform.BINARY_SENSOR, *CONTROL_PLATFORMS]
 _LOGGER = logging.getLogger(__name__)
 ANNOUNCE_SCHEMA = vol.Schema({

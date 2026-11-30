@@ -24,7 +24,8 @@
     "panel_custom",
     "stt",
     "tts",
-    "websocket_api"
+    "websocket_api",
+    "text"
   ],
   "documentation": "https://github.com/michaelbudisch/tablet-assist-for-alexa/blob/main/docs/marketplace.md",
   "integration_type": "service",
@@ -32,5 +33,5 @@
   "issue_tracker": "https://github.com/michaelbudisch/tablet-assist-for-alexa/issues",
   "requirements": [],
   "single_config_entry": true,
-  "version": "0.5.25"
+  "version": "0.5.26"
 }

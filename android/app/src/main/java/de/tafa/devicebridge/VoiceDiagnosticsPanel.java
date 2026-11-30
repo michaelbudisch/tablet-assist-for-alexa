@@ -39,7 +39,16 @@ final class VoiceDiagnosticsPanel {
         primary=activity.findViewById(R.id.flow_primary);
         CheckBox recording=activity.findViewById(R.id.flow_recording);
         recording.setChecked(VoiceDiagnostics.enabled());
-        recording.setOnCheckedChangeListener((v,on)->{VoiceDiagnostics.enabled(activity,on);refresh();});
+        recording.setOnCheckedChangeListener((v,on)->{
+            if(on==VoiceDiagnostics.enabled())return;
+            VoiceDiagnostics.enabled(activity,on);
+            Thread worker=new Thread(()->{
+                try{WakePilotSettings.write(activity,"voice_diagnostics_enabled",on);}
+                catch(Exception e){android.util.Log.w("TAFADiagnostics","Cannot sync HA preference",e);}
+            },"TAFA-Diagnostics-Settings");
+            worker.setDaemon(true);worker.start();
+            refresh();
+        });
         selector.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){
             public void onNothingSelected(AdapterView<?> parent){}
             public void onItemSelected(AdapterView<?> parent,View view,int position,long id){
@@ -63,6 +72,8 @@ final class VoiceDiagnosticsPanel {
         });
     }
     void refresh(){
+        CheckBox recording=activity.findViewById(R.id.flow_recording);
+        if(recording.isChecked()!=VoiceDiagnostics.enabled())recording.setChecked(VoiceDiagnostics.enabled());
         if(!selector.isShown())return;
         List<VoiceTrace.Snapshot> next=VoiceDiagnostics.snapshots();Collections.reverse(next);visible=next;
         List<String> nextLabels=new ArrayList<>();
