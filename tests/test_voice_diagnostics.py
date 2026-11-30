@@ -53,6 +53,30 @@ class VoiceDiagnosticsTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("Never record", str(item))
         self.assertIsNone(module.active_trace())
 
+    def test_wake_status_reasons_and_ttl_summary(self):
+        self.store.record("wakeword", backend="android_native",
+                          device_id="device-a", status="ok", reason="accepted")
+        self.store.record("wakeword", backend="android_legacy",
+                          device_id="device-b", status="miss", reason="muted")
+        rows = self.store.snapshot()
+        self.assertEqual(rows[0]["status"], "miss")
+        self.assertEqual(rows[0]["steps"][0]["status"], "miss")
+        self.assertEqual(rows[0]["reason"], "muted")
+        self.assertFalse(rows[0]["correlated"])
+        self.assertEqual(self.store.statistics()["observed_total"], 2)
+        self.now += 11
+        self.assertEqual(self.store.snapshot(), [])
+        self.assertEqual(self.store.statistics()["observed_total"], 2)
+        self.assertEqual(self.store.statistics()["last_event_seconds_ago"], 11)
+
+    def test_confirmed_action_stays_separate_from_conversation(self):
+        self.store.record("action", backend="native_assist", reason="state_confirmed",
+                          device_id="paired-tablet")
+        row = self.store.snapshot()[0]
+        self.assertFalse(row["correlated"])
+        self.assertEqual(row["reason"], "state_confirmed")
+        self.assertNotIn("entity_id", str(row))
+
     def test_anonymous_stt_keeps_unknown_device(self):
         self.store.record("stt", backend="homeserver", fallback=True)
         item = self.store.snapshot()[0]

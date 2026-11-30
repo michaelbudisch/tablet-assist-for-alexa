@@ -15,6 +15,26 @@ class DiagnosticsPanelTests(unittest.TestCase):
             html = ui.render_panel("token", "de")
         self.assertIn("Noch keine Diagnosedaten", html)
 
+    def test_empty_state_distinguishes_ttl_expiry_from_no_events(self):
+        expired = {"items": [], "statistics": {"observed_total": 3,
+                   "uptime_seconds": 1200, "last_event_seconds_ago": 920}}
+        with patch.object(ui, "snapshot", return_value=expired):
+            page = ui.render_panel("token", "de")
+        self.assertIn("letzten 15 Minuten", page)
+        self.assertIn("insgesamt 3", page)
+        self.assertIn("Aktualisieren", page)
+        self.assertNotIn("Noch keine Sprachereignisse seit dem letzten Neustart", page)
+
+    def test_known_wake_reason_is_safe_and_noncorrelated(self):
+        data = {"items": [{"kind": "wakeword", "status": "miss",
+                "reason": "other_device_won", "device_id": "id",
+                "duration_ms": 0, "correlated": False, "steps": []}],
+                "statistics": {"observed_total": 1, "uptime_seconds": 10}}
+        with patch.object(ui, "snapshot", return_value=data):
+            html = ui.render_panel("token", "de")
+        self.assertIn("Anderes Tablet hat Vorrang", html)
+        self.assertIn("nicht korreliert", html)
+
     def test_stage_rows_are_escaped(self):
         data = {"items": [{"kind": "conversation", "status": "ok",
                 "device_id": "<script>wrong</script>", "route": "sensor",
