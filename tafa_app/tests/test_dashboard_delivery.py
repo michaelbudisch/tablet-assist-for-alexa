@@ -128,10 +128,18 @@ class DashboardDelivery(unittest.TestCase):
             self.assertNotIn("sensor.michas",body)
             self.assertNotIn("http://192.168.",body)
 
-    def test_no_sidebar_dashboard_is_created(self):
+    def test_only_owner_scoped_tablet_panel_is_created(self):
         src=(HA/"__init__.py").read_text()
+        # The full Supervisor Control Center remains admin-only. Only the
+        # new per-tablet settings view is a non-admin HA sidebar panel.
+        addon=(ROOT/"tafa_app"/"config.yaml").read_text()
+        self.assertIn("panel_admin: true",addon)
         self.assertNotIn('sidebar_title="TAFA Dashboard"',src)
-        self.assertNotIn("async_register_panel(",src)
+        self.assertIn('panel_custom.async_register_panel(',src)
+        self.assertIn('frontend_url_path="tafa-tablet"',src)
+        self.assertIn('webcomponent_name="tafa-tablet-settings-card"',src)
+        self.assertIn('require_admin=False',src)
+        self.assertIn('frontend.async_remove_panel(hass, "tafa-tablet"',src)
         self.assertIn("async_get_dashboard",src)
         self.assertIn("async_set_dashboard",src)
         self.assertIn('active_platforms = PLATFORMS',src)
