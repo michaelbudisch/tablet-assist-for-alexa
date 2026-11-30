@@ -44,6 +44,8 @@ from feature_center import (discover_entities, discover_notify_services, render_
                             render_announcement_rooms, save_source_group,
                             save_announcement_room, active_dashboard_modules, add_dashboard_module)
 from sensor_intents_ui import render_panel as render_sensor_intents, parse_form as parse_sensor_intent_form, command as sensor_intent_command
+from infobox_profiles_ui import render_panel as render_infobox_profiles, parse_form as parse_infobox_profile_form, command as infobox_profiles_command
+from voice_diagnostics_ui import render_panel as render_voice_diagnostics
 
 LOG=logging.getLogger("tafa.app")
 CONFIG=Path("/homeassistant")
@@ -58,7 +60,7 @@ FINALIZER_LOCK=threading.Lock()
 SETUP_GENERATION=0
 CPU_THREAD=None
 FINALIZER_THREAD=None
-APP_VERSION="0.4.89"
+APP_VERSION="0.4.91"
 
 def _json_url(url,token="",timeout=2):
     hdr={"Authorization":"Bearer "+token} if token else {}
@@ -410,7 +412,7 @@ def startup():
         LOG.error("Automatic HA setup unavailable: %s",type(exc).__name__)
         save_state("needs_attention",str(exc)[:150])
 
-def display(message="",lang="de",default_tab="overview",review=None):
+def display(message="",lang="de",default_tab="overview",review=None,audit=None,ib_preview=None):
     en=lang=="en"
     t=lambda de,eng:eng if en else de
     state=status(CONFIG)
@@ -555,16 +557,18 @@ def display(message="",lang="de",default_tab="overview",review=None):
                     device_state.get("room_error") or "ok")
     devices_panel=render_device_center(lang,CSRF,device_state)
     voice_panel=render_voice_panel(lang,CSRF,device_state)
+    diagnostics_panel=render_voice_diagnostics(TOKEN,lang)
     entities, can_read = discover_entities(TOKEN)
     active_modules = active_dashboard_modules(TOKEN)
     features_panel = (render_feature_center(saved_options,lang,CSRF,entities,can_read,active_modules)
-                      + render_announcement_rooms(saved_options,lang,CSRF,entities,discover_notify_services(TOKEN)))
-    intents_panel = render_sensor_intents(TOKEN,lang,CSRF,entities)
+                      + render_announcement_rooms(saved_options,lang,CSRF,entities,discover_notify_services(TOKEN))
+                      + render_infobox_profiles(TOKEN,lang,CSRF,preview=ib_preview))
+    intents_panel = render_sensor_intents(TOKEN,lang,CSRF,entities,audit=audit)
     return render_dashboard(
         pipeline=pipeline,
         lang=lang, version=APP_VERSION, default_tab=default_tab,
         message=message, repo=REPO, csrf=CSRF,
-        cards=cards, picker=picker, connection_panel=connection_panel, import_panel=import_panel, devices_panel=devices_panel, voice_panel=voice_panel, features_panel=features_panel, intents_panel=intents_panel, checks=checks,
+        cards=cards, picker=picker, connection_panel=connection_panel, import_panel=import_panel, devices_panel=devices_panel, voice_panel=voice_panel, features_panel=features_panel, intents_panel=intents_panel, diagnostics_panel=diagnostics_panel, checks=checks,
         options={**saved_options, **preferences}, setup=setup,
         links=links, latest=latest, cache_info=cache_info,
         note=note, install=install, retry_button=retry_button,
@@ -693,8 +697,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self.respond_json({"error": "Voice action unavailable"}, 503)
         lang="en" if fields.get("lang")==["en"] else "de"
         tab=fields.get("tab",["maintenance"])[0]
-        if tab not in ("overview","connections","setup","features","intents","devices","maintenance","voice"):
+        if tab not in ("overview","connections","setup","features","intents","diagnostics","devices","maintenance","voice"):
             tab="maintenance"
+        audit_data = None
+        infobox_preview = None
         try:
             action=fields.get("action",["backend"])[0]
             if action=="voice_devices":
@@ -881,6 +887,45 @@ class Handler(BaseHTTPRequestHandler):
             elif action=="device_delete":
                 msg=remove_device(fields)
                 tab="devices"
+            elif action in ("infobox_save", "infobox_reset", "infobox_preview"):
+                template_id, settings = parse_infobox_profile_form(fields)
+                tab = "features"
+                if action == "infobox_preview":
+                    infobox_preview = {"id": template_id, "settings": settings}
+                    msg = "Infobox-Vorschau – nichts gespeichert. / Infobox preview – nothing saved."
+                else:
+                    infobox_profiles_command(TOKEN,
+                        "save" if action == "infobox_save" else "reset",
+                        template_id, settings)
+                    msg = ("Infobox-Einstellungen gespeichert. / Infobox settings saved."
+                           if action == "infobox_save" else
+                           "Infobox auf Standard zurückgesetzt. / Infobox reset to defaults.")
+            elif action == "intent_audit":
+                if set(fields) - {"csrf", "lang", "tab", "action"}:
+                    raise ValueError("Ungültige Legacy-Prüfung.")
+                audit_data = sensor_intent_command(TOKEN, "audit_legacy")
+                tab = "intents"
+                msg = "Legacy-Prüfung abgeschlossen (nur lesend). / Legacy audit completed (read-only)."
+            elif action == "intent_preview":
+                if (set(fields) != {"csrf","lang","tab","action","pattern","phrase"}
+                        or any(len(item) != 1 for item in fields.values())):
+                    raise ValueError("Ungültige Vorschau-Eingabe.")
+                pattern, phrase = fields["pattern"][0], fields["phrase"][0]
+                if not pattern.strip() and not phrase.strip():
+                    raise ValueError("Bitte Satzmuster oder Testsatz eingeben.")
+                result = sensor_intent_command(
+                    TOKEN, "preview", entry={"pattern": pattern, "phrase": phrase})
+                examples = ", ".join(result.get("samples", [])[:12])
+                matched = result.get("match") or {}
+                msg = ("Intent-Vorschau: " + str(result.get("variant_count", 0)) +
+                       " Satzvarianten; " + str(result.get("conflict_count", 0)) +
+                       " Kollisionen mit vorhandenen Intents; " +
+                       str(result.get("built_in_count", 0)) +
+                       " Überschneidungen mit TAFA-Leserouter. " +
+                       ("Beispiele: " + examples + ". " if examples else "") +
+                       ("Testsatz: " + str(matched.get("name") or
+                       result.get("classifier") or "keine Zuordnung") + ". " if phrase else ""))
+                tab = "intents"
             elif action in ("intent_save", "intent_delete", "intent_toggle"):
                 operation, identifier, payload = parse_sensor_intent_form(fields)
                 sensor_intent_command(TOKEN, operation, identifier, payload)
@@ -964,7 +1009,8 @@ class Handler(BaseHTTPRequestHandler):
                      else "Existing TAFA files preserved. / Bestehende Dateien bleiben unverändert.")
             else:
                 return self.send_error(400)
-            self.respond(display(msg,lang=lang,default_tab=tab))
+            self.respond(display(msg,lang=lang,default_tab=tab,
+                                 audit=audit_data,ib_preview=infobox_preview))
         except (OSError,ValueError,RuntimeError,SyntaxError) as exc:
             reason=(str(exc)[:180] if isinstance(exc,ValueError) or action in ("manifest_preview","manifest_apply") else type(exc).__name__)
             self.respond(display("TAFA configuration: "+reason,lang=lang,default_tab=tab),400)

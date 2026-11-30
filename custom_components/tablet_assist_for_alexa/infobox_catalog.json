@@ -1,0 +1,67 @@
+{
+  "schema_version": 1,
+  "description": "Validated presentation settings only; mode-specific renderer styles remain independent. No scripts or service calls.",
+  "templates": [
+    {
+      "id": "standard",
+      "name_de": "Standard / Sensorwerte",
+      "topic": "sensor_custom",
+      "dashboard": "dashboard/standard.js",
+      "ambient": "ambient/standard.js",
+      "editable_fields": [
+        "title",
+        "duration_seconds",
+        "show_secondary"
+      ],
+      "name_en": "Standard / Sensors"
+    },
+    {
+      "id": "switch",
+      "name_de": "Schaltauftrag",
+      "topic": "switch",
+      "dashboard": "dashboard/switch-status.js",
+      "ambient": "ambient/switch-status.js",
+      "editable_fields": [
+        "title",
+        "duration_seconds"
+      ],
+      "name_en": "Switch"
+    },
+    {
+      "id": "heating",
+      "name_de": "Heizung und Heizöl",
+      "topic": "heizoel",
+      "dashboard": "dashboard/heating-oil.js",
+      "ambient": "ambient/heating-oil.js",
+      "editable_fields": [
+        "title",
+        "duration_seconds"
+      ],
+      "name_en": "Heating / oil"
+    },
+    {
+      "id": "camera",
+      "name_de": "Kamera",
+      "topic": "camera",
+      "dashboard": "dashboard/camera.js",
+      "ambient": "ambient/camera.js",
+      "editable_fields": [
+        "title",
+        "duration_seconds"
+      ],
+      "name_en": "Camera snapshot"
+    },
+    {
+      "id": "waste",
+      "name_de": "Abfallkalender",
+      "name_en": "Waste collection",
+      "topic": "waste",
+      "dashboard": "dashboard/waste.js",
+      "ambient": "ambient/waste.js",
+      "editable_fields": [
+        "title",
+        "duration_seconds"
+      ]
+    }
+  ]
+}

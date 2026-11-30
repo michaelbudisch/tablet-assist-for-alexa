@@ -62,7 +62,9 @@ class InfoboxAssets(unittest.TestCase):
         # The integrated voice reply renderer must share the same hierarchy.
         source = (ROOT/"custom_components"/"tablet_assist_for_alexa"/"frontend"/"response_overlay.js").read_text()
         self.assertIn("const primaryKey=metrics.includes(data.topic)?data.topic:null", source)
-        self.assertIn("const extras=metrics.filter(key=>key!==primaryKey)", source)
+        # Supplemental readings are present by default, but an explicitly
+        # configured profile may hide them without hiding the primary sensor.
+        self.assertIn("const extras=data.show_secondary===false?[]:metrics.filter(key=>key!==primaryKey)", source)
         self.assertIn("flex-wrap:nowrap;overflow-x:auto", source)
         self.assertIn("primary-value", source)
 

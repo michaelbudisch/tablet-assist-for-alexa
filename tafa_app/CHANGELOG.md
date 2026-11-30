@@ -1,3 +1,21 @@
+## 0.4.91
+
+- Home-Assistant-Integration **0.5.24**: Sicherer Infobox-Vorlageneditor im Control Center unter **Funktionen & Datenquellen**. Titel (optional), Anzeigedauer 5–180 Sekunden und für Standard-Sensorboxen das Ein-/Ausblenden von Zusatzwerten sind zentral, dauerhaft und ohne Core-Neustart nach dem ersten Update editierbar.
+- Der Editor bietet eine schematische Vorschau für Dashboard und Ambient. Gespeicherte Einstellungen erreichen TAFA-Infobox-Hinweise, Ring-/Kamera-Hinweise und visuelle Sprachantworten. Bereits vorhandene Benutzerkonfiguration bleibt erhalten, wenn kein eigenes Profil gespeichert ist.
+- Öffentliche Ambient- und Dashboard-Renderer bleiben getrennte Komponenten; ihre aktuellsten Stände unter `infoboxes/` müssen in privaten `/config/www/tafa/infoboxes/`-Installationen gesondert aktualisiert werden. Die App installiert oder überschreibt diese privaten Dateien **nicht** automatisch.
+- Read-only Legacy-Audit zeigt jetzt pro HA-Gesprächsgruppe mögliche vorhandene Sensor-/Helfer-Quellen aus dem passenden Aktionszweig, ohne dynamische Datenflüsse als sicher migriert zu kennzeichnen.
+- Frontend-Caches für Dashboard, Ambient und die visuelle Antwortschicht werden über die neue Integrationsversion entwertet; zusätzliche Vertrags-/Regressionstests.
+- **Migration:** Erst App und Integration aktualisieren, dann Home Assistant Core einmal neu starten. Legacy-Gruppen, eigene Dashboards und Automationen werden nicht geändert.
+
+## 0.4.90
+
+- HA-Integration **0.5.23**: zeitlich begrenzte, admin-only Sprachdiagnose mit klarer Trennung nicht korrelierbarer STT-/TTS-Ereignisse; keine Transkripte oder Audiodaten werden gespeichert.
+- Neuer Intent-Muster-Tester, schreibgeschützte Analyse bisheriger TAFA-Konversationsgruppen und aktuelle Sensorzustands-/Aktualitätsindikatoren.
+- Benachrichtigungen: begrenzte Zustellversuchs-Historie (Annahme durch HA ist keine Alexa-Wiedergabebestätigung) und ausdrücklicher Testversand mit Sicherheitsabfrage sowie Sperrzeit.
+- Multiroom-Isolationstests, reduzierte CPU-Last der versteckten Ambient-Sphere, gemessene Draw-/FPS-Werte und ein erster Infobox-Vorlagenkatalog.
+- Konsolidierter Release-Qualitätsworkflow mit erzwungenem Frontend-Cacheversionstest; Integration und App-Bundle werden synchron gehalten. Bestehende Intents, HA-Automationen und persönliche Dashboards werden nicht automatisch überschrieben.
+- **Migration:** Im produktiven HA sind ein App-Update, die Übernahme der Integration und ein einmaliger HA-Core-Neustart erforderlich; Legacy-Satzgruppen werden zunächst nicht deaktiviert.
+
 ## 0.4.89
 
 - **Spoken phrase alternatives:** custom sensor intents now accept Home Assistant-style `(A|B)` required choices, `[optional]` optional words and `[A|B]` optional choices, compatible with the existing `{zeitraum}` slot.

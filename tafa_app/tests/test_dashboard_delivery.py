@@ -128,10 +128,15 @@ class DashboardDelivery(unittest.TestCase):
             self.assertNotIn("sensor.michas",body)
             self.assertNotIn("http://192.168.",body)
 
-    def test_no_sidebar_dashboard_is_created(self):
+    def test_no_extra_sidebar_panel_is_created(self):
         src=(HA/"__init__.py").read_text()
+        addon=(ROOT/"tafa_app"/"config.yaml").read_text()
+        self.assertIn("panel_admin: true",addon)
         self.assertNotIn('sidebar_title="TAFA Dashboard"',src)
         self.assertNotIn("async_register_panel(",src)
+        self.assertNotIn("frontend_url_path",src)
+        self.assertIn("tablet_settings_access",src)
+        self.assertIn('"/tablet_assist_for_alexa/tablet_settings.js"',src)
         self.assertIn("async_get_dashboard",src)
         self.assertIn("async_set_dashboard",src)
         self.assertIn('active_platforms = PLATFORMS',src)
@@ -158,6 +163,8 @@ class DashboardDelivery(unittest.TestCase):
         self.assertIn("tablet_assist_for_alexa/search",overlay)
         self.assertIn("knowledgeMedia",overlay)
         self.assertIn("tafa-open-voice-tools",dashboard)
+        self.assertIn("<tafa-tablet-settings-card>",dashboard)
+        self.assertNotIn("<tafa-ambient-profiles-editor>",dashboard)
         # "TAFA" now stays in the native dashboard navigation, not in a
         # separate fullscreen page with an unrelated header.
         self.assertIn('const voice=document.createElement("tablet-assist-voice-tools")',dashboard)

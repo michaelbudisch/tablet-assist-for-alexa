@@ -46,6 +46,7 @@ class VoiceVariantPersistenceTests(unittest.TestCase):
             "chime": False,
             "learning_enabled": False,
             "reminders_enabled": False,
+            "allow_user_tablet_settings": False,
         }
 
     def _fields(self, variant):

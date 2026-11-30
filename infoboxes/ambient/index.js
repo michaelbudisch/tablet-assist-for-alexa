@@ -3,10 +3,10 @@
  * The event contract stays the same for both modes.
  */
 const renderers=Object.freeze({
-  switch:()=>import("./switch-status.js?v=0.5.22"),
-  heating:()=>import("./heating-oil.js?v=0.5.22"),
-  waste:()=>import("./waste.js?v=0.5.30"),
-  standard:()=>import("./standard.js?v=0.5.33"),
+  switch:()=>import("./switch-status.js?v=0.5.34"),
+  heating:()=>import("./heating-oil.js?v=0.5.34"),
+  waste:()=>import("./waste.js?v=0.5.34"),
+  standard:()=>import("./standard.js?v=0.5.34"),
 });
 export function loadInfobox(type){
   const loader=renderers[type];

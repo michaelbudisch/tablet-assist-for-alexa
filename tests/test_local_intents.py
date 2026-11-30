@@ -239,6 +239,29 @@ class CustomSensorIntents(unittest.IsolatedAsyncioTestCase):
         await self.manager.edit("delete", identifier)
         self.assertIsNone(self.manager.match("Zeig mir die Heizraumtemperatur"))
 
+    async def test_intent_preview_expands_detects_conflicts_without_mutation(self):
+        await self.manager.load()
+        base = dict(name="Heizraum", entity_id=self.entity,
+                    phrases=["Wie warm ist der Heizraum?"],
+                    response="{wert} {einheit}", enabled=True, infobox=True)
+        saved = await self.manager.edit("upsert", data=base)
+        before = self.manager.snapshot()
+        preview = self.manager.preview(
+            pattern="(wie warm ist|zeige) [bitte] der Heizraum?",
+            phrase="Wie warm ist der Heizraum?")
+        self.assertGreaterEqual(preview["variant_count"], 4)
+        self.assertGreater(preview["conflict_count"], 0)
+        self.assertEqual(preview["match"]["name"], "Heizraum")
+        self.assertEqual(self.manager.snapshot(), before)
+        ignored = self.manager.preview(
+            pattern="Wie warm ist der Heizraum?", ignore_id=saved["items"][0]["id"])
+        self.assertEqual(ignored["conflict_count"], 0)
+        self.assertEqual(self.manager.preview(phrase="Schlafzimmer aus")["match"], None)
+        with self.assertRaises(ValueError):
+            self.manager.preview(pattern="(schalte|zeige) das Licht")
+        with self.assertRaises(ValueError):
+            self.manager.preview(phrase="x" * 141)
+
     async def test_conflicts_and_unsafe_commands_are_rejected(self):
         base = dict(name="Heizraum", entity_id=self.entity,
                     phrases=["Wie warm ist der Heizraum?"], response="{wert} {einheit}",
@@ -362,6 +385,43 @@ class CustomSensorIntents(unittest.IsolatedAsyncioTestCase):
         await self.manager.edit("upsert",data=target)
         self.assertEqual(await self.manager.answer(self.manager.match(
             "Welches Warmwasserziel gilt"), CTX),"Sollwert 50 °C.")
+
+    async def test_washer_threshold_helper_response_and_safe_fallback(self):
+        """A generic threshold helper can preserve legacy washer semantics."""
+        self.hass.states["binary_sensor.washer_threshold"] = NS(
+            state="off", attributes={}, name="Washer Threshold")
+        self.hass.states["sensor.washer_power"] = NS(
+            state="0.0", attributes={"unit_of_measurement":"W"}, name="Washer Power")
+        await self.manager.load()
+        row = dict(
+            name="Waschmaschine", entity_id="binary_sensor.washer_threshold",
+            secondary_entity_id="sensor.washer_power",
+            phrases=["(läuft|wäscht) die Waschmaschine [gerade|noch]",
+                     "wie hoch ist die Leistung der Waschmaschine"],
+            response="Die Messwerte der Waschmaschine: {wert2} Watt.",
+            state_rules=[
+                {"state":"on", "response":"Die Waschmaschine zieht aktuell {wert2} Watt. Ob gerade ein Waschprogramm läuft, lässt sich daraus allein nicht sicher erkennen."},
+                {"state":"off", "response":"Die Waschmaschine zieht aktuell {wert2} Watt. Sie scheint gerade inaktiv zu sein."},
+            ],
+            unavailable_response="Die Leistung der Waschmaschine ist momentan nicht verfügbar.",
+            enabled=True, infobox=True,
+        )
+        saved = await self.manager.edit("upsert", data=row)
+        self.assertTrue(saved["items"][0]["infobox"])
+        match = self.manager.match("Läuft die Waschmaschine gerade?")
+        self.assertIsNotNone(match)
+        self.assertIn("0 Watt. Sie scheint gerade inaktiv", await self.manager.answer(match, CTX))
+        self.hass.states["binary_sensor.washer_threshold"].state = "on"
+        self.hass.states["sensor.washer_power"].state = "4.2"
+        self.assertIn("4,2 Watt. Ob gerade ein Waschprogramm läuft", await self.manager.answer(match, CTX))
+        self.hass.states["sensor.washer_power"].state = "unavailable"
+        self.assertIn("momentan nicht verfügbar", await self.manager.answer(match, CTX))
+        self.hass.states["sensor.washer_power"].state = "4.2"
+        self.hass.states["binary_sensor.washer_threshold"].state = "unavailable"
+        self.assertIn("momentan nicht verfügbar", await self.manager.answer(match, CTX))
+        self.assertIsNone(self.manager.match("Schalte die Waschmaschine aus"))
+        await self.manager.edit("toggle", saved["items"][0]["id"])
+        self.assertIsNone(self.manager.match("Läuft die Waschmaschine gerade?"))
 
     async def test_freshness_warning_and_rule_validation(self):
         self.hass.states[self.entity].last_updated=(

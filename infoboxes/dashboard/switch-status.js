@@ -52,7 +52,7 @@ export function mountDashboardSwitch(root,card,data,onClose){
   const update=()=>{
     if(ended||!root.isConnected)return;
     const state=card.h?.states?.[id],live=state?.state||"unavailable";
-    title.textContent=String(state?.attributes?.friendly_name||id).slice(0,100);
+    title.textContent=typeof data.profile_title==="string"?data.profile_title.slice(0,80):String(state?.attributes?.friendly_name||id).slice(0,100);
     actual.textContent=txt("Aktuell: ","Current: ")+label(live);
     expected.textContent=txt("Ziel: ","Requested: ")+label(target);
     if(demo){

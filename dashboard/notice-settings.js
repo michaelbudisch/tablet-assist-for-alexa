@@ -31,6 +31,11 @@ const style=`
 .tafa-notices .tn-status{font-size:12px;color:#a5d5d4;line-height:1.4}
 .tafa-notices .tn-warning{color:#f1c88b}
 .tafa-notices .tn-fail{color:#ffaaa3}
+.tafa-notices .tn-history{display:grid;gap:7px;margin:10px 0 0;padding-left:18px;font-size:12px}
+.tafa-notices .tn-history li{line-height:1.5;color:#c9dce9}
+.tafa-notices .tn-history strong{color:#eafaff}
+.tafa-notices .tn-history small{color:#9cc0d3}
+.tafa-notices details>summary{cursor:pointer;font-size:13px;font-weight:650}
 @media(max-width:480px){.tafa-notices .tn-controls{grid-template-columns:repeat(2,minmax(0,1fr))}.tafa-notices .tn-card{padding:12px}}
 `;
 function config(h,event){
@@ -144,8 +149,53 @@ function discover(root,card,detail){
         message.textContent=t("Speichern fehlgeschlagen: ","Save failed: ")+String(error.message||error);
       }finally{save.disabled=false;}
     };
-    actions.append(save,message);item.append(actions);wrap.append(item);
+    const test=el("button",null,t("Testansage senden","Send test announcement"));
+    test.onclick=async()=>{
+      if(!window.confirm(t("Eine hörbare TAFA-Testansage an die aktuell gespeicherten Alexa-Empfänger senden?",
+        "Send an audible TAFA test to the currently saved Alexa recipients?")))return;
+      test.disabled=true;
+      message.classList.remove("tn-fail","tn-warning");
+      message.textContent=t("Testansage wird übergeben …","Submitting test announcement …");
+      try{
+        const outcome=await card.h.callWS({
+          type:"tablet_assist_for_alexa/automatic_notice_targets",action:"test",event});
+        message.textContent=outcome?.accepted_by_ha
+          ?t("Test an Home Assistant übergeben – Wiedergabe noch nicht bestätigt.",
+              "Test accepted by Home Assistant – playback is not confirmed.")
+          :t("Test nicht bestätigt","Test not confirmed");
+      }catch(error){
+        message.classList.add("tn-fail");
+        message.textContent=t("Test fehlgeschlagen: ","Test failed: ")+String(error.message||error);
+      }finally{test.disabled=false;}
+    };
+    actions.append(save,test,message);item.append(actions);wrap.append(item);
   }
+
+  // Read-only, ephemeral service handoff history. These entries do not
+  // contain notification text and are not Alexa device playback receipts.
+  const history=Array.isArray(detail.history?.items)?detail.history.items.slice(0,24):[];
+  const panel=el("details","tn-card");
+  panel.append(el("summary",null,t("Letzte Zustellversuche","Recent notification attempts")));
+  panel.append(help("",t("Nur TAFA-Durchsageaufträge, maximal 24 Stunden. „An HA übergeben“ bedeutet nicht, dass Alexa den Ton abgespielt hat. Direkte ältere HA-Skripte sind nicht enthalten.",
+    "Only TAFA announcement service calls, up to 24 hours. 'Accepted by HA' does not confirm Alexa playback. Legacy direct HA scripts are not included.")));
+  if(!history.length)panel.append(help("tn-warning",t("Noch keine protokollierten Durchsageaufträge.","No recorded announcement service calls yet.")));
+  else {
+    const list=el("ol","tn-history");
+    for(const row of history){
+      if(!row||typeof row!=="object")continue;
+      const state=row.status==="accepted"?t("An HA übergeben","Accepted by HA"):
+        row.status==="rejected"?t("Abgewiesen","Rejected"):t("Fehlgeschlagen","Failed");
+      const line=el("li");
+      line.append(el("strong",null,state+" · "+String(row.event||"manual")+
+        (row.kind==="test"?t(" (Test)"," (test)"):"")));
+      line.append(el("small",null," · "+String(row.at||"").replace("T"," ").slice(0,19)+
+        " · "+String(row.target_count??0)+" "+t("Ziele","targets")+
+        " · "+String(row.duration_ms??0)+" ms · "+String(row.stage||"")));
+      list.append(line);
+    }
+    panel.append(list);
+  }
+  wrap.append(panel);
 }
 export async function mountNoticeSettings(card,root){
   if(!root||!root.isConnected)return;

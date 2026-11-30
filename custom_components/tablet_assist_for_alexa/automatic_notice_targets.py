@@ -6,6 +6,7 @@ appear on the next list request but are never silently opted in.
 """
 import json
 import re
+from time import monotonic
 
 import voluptuous as vol
 from homeassistant.components import websocket_api
@@ -123,7 +124,7 @@ def legacy_selections(hass, entry, speakers, event):
 @websocket_api.require_admin
 @websocket_api.websocket_command({
     vol.Required("type"): COMMAND,
-    vol.Required("action"): vol.In(("list", "save")),
+    vol.Required("action"): vol.In(("list", "save", "test")),
     vol.Optional("event"): vol.Match(EVENT_KEY),
     vol.Optional("targets"): [str],
     vol.Optional("settings"): dict,
@@ -156,7 +157,43 @@ async def automatic_notice_targets_command(hass, connection, msg):
             "events": sorted(valid_events),
             "settings": {event: options.get(event, {}) for event in valid_events},
             "legacy_events": sorted(EVENTS),
+            "history": (hass.data.get(DOMAIN, {}).get("notice_history").snapshot()
+                        if hass.data.get(DOMAIN, {}).get("notice_history") else {
+                            "items": [], "delivery_receipts": False,
+                            "scope": "tablet_assist_for_alexa.announce"}),
         })
+        return
+    if msg["action"] == "test":
+        event = msg.get("event")
+        if not event or event not in valid_events:
+            connection.send_error(msg["id"], "unknown_event", "Notice event not linked to HA automation")
+            return
+        stored_preferences = options.get(event, {})
+        if not isinstance(stored_preferences, dict) or stored_preferences.get("enabled") is not True:
+            connection.send_error(msg["id"], "disabled", "Enable and save this notice before testing")
+            return
+        selected = stored.get(event, [])
+        if not isinstance(selected, list) or not active_targets(hass, selected):
+            connection.send_error(msg["id"], "no_targets", "No eligible saved recipient")
+            return
+        limiter = hass.data.setdefault(DOMAIN, {}).setdefault("notice_test_last", {})
+        now = monotonic()
+        if now - limiter.get(event, -10000) < 60:
+            connection.send_error(msg["id"], "cooldown", "Wait before sending another test")
+            return
+        try:
+            await hass.services.async_call(
+                DOMAIN, "announce",
+                {"event": event, "text": "Dies ist eine Testansage von TAFA.", "rooms": [],
+                 "test": True},
+                blocking=True)
+        except Exception:
+            connection.send_error(msg["id"], "test_failed",
+                                  "Announcement service did not accept the test")
+            return
+        limiter[event] = now
+        connection.send_result(msg["id"], {"accepted_by_ha": True,
+                                            "playback_confirmed": False})
         return
     event = msg.get("event")
     ids = msg.get("targets")

@@ -15,7 +15,7 @@ from homeassistant.auth.permissions.const import POLICY_READ
 from homeassistant.helpers.storage import Store
 
 from .const import DOMAIN
-from .local_intents import normalize
+from .local_intents import normalize, classify
 
 MAX_ITEMS = 40
 MAX_PHRASES = 12
@@ -328,10 +328,57 @@ class SensorIntents:
         self.index = index_rows(valid)
 
     def snapshot(self):
+        from .sensor_quality import intent_quality
         return {"items": [dict(row, phrases=list(row["phrases"]),
                                periods={k:dict(v) for k,v in row["periods"].items()})
                           for row in self.rows],
+                "quality": {row["id"]: intent_quality(row, self.hass.states.get)
+                            for row in self.rows},
                 "limit": MAX_ITEMS, "phrase_limit": MAX_PHRASES, "periods": list(PERIODS)}
+
+    def preview(self, *, pattern="", phrase="", ignore_id=""):
+        """Read-only expansion and conflict check, no services or entity reads."""
+        if not isinstance(pattern, str) or len(pattern) > 140:
+            raise ValueError("Satzmuster darf höchstens 140 Zeichen lang sein.")
+        if not isinstance(phrase, str) or len(phrase) > 140:
+            raise ValueError("Testsatz darf höchstens 140 Zeichen lang sein.")
+        if not isinstance(ignore_id, str) or len(ignore_id) > 32:
+            raise ValueError("Ungültige Intent-Kennung.")
+        result = {"samples": [], "variant_count": 0, "conflicts": [],
+                  "conflict_count": 0, "built_in": [], "built_in_count": 0,
+                  "match": None, "classifier": None}
+        if pattern.strip():
+            candidate = {"phrases": [pattern], "periods": {}}
+            variants = list(dict.fromkeys(p for p, _ in expanded_phrases(candidate)))
+            if len(variants) > MAX_ROW_EXPANSIONS:
+                raise ValueError("Zu viele Satzvarianten.")
+            result["variant_count"] = len(variants)
+            result["samples"] = variants[:32]
+            for variant in variants:
+                existing = self.index.get(variant)
+                if existing and existing[0]["id"] != ignore_id:
+                    result["conflict_count"] += 1
+                    if len(result["conflicts"]) < 12:
+                        result["conflicts"].append({
+                            "phrase": variant,
+                            "intent": existing[0]["name"][:70],
+                        })
+                builtin = classify(variant)
+                if builtin not in (None, "ambiguous"):
+                    result["built_in_count"] += 1
+                    if len(result["built_in"]) < 12:
+                        result["built_in"].append({"phrase": variant, "route": builtin})
+        if phrase.strip():
+            # The tester is intentionally passive: do not dispatch a command.
+            normalized = normalize(phrase)
+            normalized = re.sub(r"^(?:(?:hey )?(?:jarvis|jervis|tafa) |bitte )+", "", normalized)
+            matched = self.index.get(normalized)
+            result["match"] = ({"id": matched[0]["id"],
+                                 "name": matched[0]["name"][:70],
+                                 "period": matched[1]}
+                                if matched else None)
+            result["classifier"] = classify(phrase)
+        return result
 
     def match_details(self, phrase):
         try:

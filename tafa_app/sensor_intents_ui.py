@@ -28,7 +28,7 @@ def command(token, action, intent_id="", entry=None):
         request = {"id": 1, "type": WS_TYPE, "action": action}
         if action != "list":
             request["intent_id"] = intent_id
-        if action == "upsert":
+        if action in ("upsert", "preview"):
             request["entry"] = entry
         ws.send(json.dumps(request, ensure_ascii=False))
         for _ in range(8):
@@ -98,15 +98,17 @@ def parse_form(fields):
     }
 
 
-def render_panel(token, lang, csrf, entities):
+def render_panel(token, lang, csrf, entities, audit=None):
     """Compact progressive editor; read-only HA bindings and schema stay unchanged."""
     en = lang == "en"
     t = lambda de, eng: eng if en else de
     esc = lambda value: html.escape(str(value if value is not None else ""), quote=True)
 
+    quality = {}
     try:
         data = command(token, "list")
         entries = data.get("items", [])
+        quality = data.get("quality", {}) if isinstance(data.get("quality"), dict) else {}
         if not isinstance(entries, list):
             raise RuntimeError("TAFA-Intent-Liste ungültig.")
         status = ""
@@ -317,6 +319,13 @@ def render_panel(token, lang, csrf, entities):
             if periods else t("Keine Quelle", "No source")
         )
         tag = t("Aktiv", "Active") if enabled else t("Pausiert", "Paused")
+        state_quality = (quality.get(identifier) or {}).get("status", "unknown")
+        qnames = {"available": t("Messwerte verfügbar", "Sources available"),
+                  "unavailable": t("Sensor nicht verfügbar", "Source unavailable"),
+                  "stale": t("Messwert veraltet", "Reading stale"),
+                  "missing": t("Quelle fehlt", "Source missing"),
+                  "unknown": t("Daten ungeprüft", "Unchecked")}
+        quality_label = qnames.get(state_quality, qnames["unknown"])
         summary = (
             '<span class="intent-entry-glyph" aria-hidden="true">◈</span>'
             '<span class="intent-entry-copy">'
@@ -324,6 +333,7 @@ def render_panel(token, lang, csrf, entities):
             '</span>'
             '<span class="intent-entry-meta">'
             f'<span class="intent-phrase-chip">{len(phrases)} {t("Befehle", "phrases")}</span>'
+            f'<span class="intent-config-chip" title="{esc(t("Recorder-Statistik hier nicht geprüft", "Recorder statistics not checked here"))}">{esc(quality_label)}</span>'
             f'<span class="intent-state {"is-active" if enabled else "is-paused"}">'
             f'{"● " if enabled else "○ "}{tag}</span>'
             '</span><span class="intent-entry-chevron" aria-hidden="true"></span>'
@@ -376,6 +386,85 @@ def render_panel(token, lang, csrf, entities):
         '</span><span class="intent-entry-chevron" aria-hidden="true"></span>'
         '</summary><div class="intent-create-body">' + item_form() + '</div></details>'
     )
+    preview_form = (
+        '<section class="work-card"><h3>' +
+        t("Satzmuster prüfen (nur Vorschau)", "Check a phrase pattern (preview only)") +
+        '</h3><p class="subtle">' +
+        t("Zeigt bis zu 32 Varianten und meldet Kollisionen mit aktiven Intents und "
+          "dem eingebauten TAFA-Leserouter. Führt keine Sprach- oder Schaltaktion aus.",
+          "Shows up to 32 variants and conflicts with active intents and "
+          "built-in TAFA read-only routing. Never executes voice or device actions.") +
+        '</p><form action="./" method="post" class="tafa-intent-form">' +
+        '<input type="hidden" name="csrf" value="' + esc(csrf) + '">' +
+        '<input type="hidden" name="lang" value="' + esc(lang) + '">' +
+        '<input type="hidden" name="tab" value="intents">' +
+        '<input type="hidden" name="action" value="intent_preview">' +
+        '<label class="intent-field"><span>' +
+        t("Satzmuster (A|B), [optional]", "Phrase pattern (A|B), [optional]") +
+        '</span><input name="pattern" maxlength="140" autocomplete="off" ' +
+        'placeholder="(wie hoch ist|zeige) [mir] die Solarleistung"></label>' +
+        '<label class="intent-field"><span>' +
+        t("Optional: einzelnen Testsatz prüfen", "Optional: test an exact utterance") +
+        '</span><input name="phrase" maxlength="140" autocomplete="off" ' +
+        'placeholder="Wie warm ist der Rücklauf?"></label>' +
+        '<button type="submit" class="btn btn-primary">' +
+        t("Vorschau prüfen", "Inspect preview") +
+        '</button></form></section>'
+    )
+
+    legacy = (
+        '<section class="work-card"><h3>' +
+        t("Legacy-Sprachgruppen prüfen", "Audit legacy voice groups") +
+        '</h3><p class="subtle">' +
+        t("Nur lesende Analyse der HA-Satztrigger. Keine Befehle oder "
+          "Automationen werden geändert.", "Read-only HA sentence audit. "
+          "No commands or automations are changed.") +
+        '</p><form action="./" method="post">' +
+        '<input type="hidden" name="csrf" value="' + esc(csrf) + '">' +
+        '<input type="hidden" name="lang" value="' + esc(lang) + '">' +
+        '<input type="hidden" name="tab" value="intents">' +
+        '<button class="btn btn-primary" type="submit" name="action" value="intent_audit">' +
+        t("Legacy-Gruppen analysieren", "Analyse legacy groups") +
+        '</button></form>'
+    )
+    if isinstance(audit, dict) and isinstance(audit.get("groups"), list):
+        groups = audit["groups"][:80]
+        legacy += '<p class="subtle">' + esc(len(groups)) + t(
+            " Gruppen gefunden, nur gelesen.", " groups found, read only.") + '</p>'
+        for group in groups:
+            if not isinstance(group, dict):
+                continue
+            label = str(group.get("id") or "Unbenannt")
+            matching = str(group.get("custom_patterns", 0)) + "/" + str(group.get("patterns", 0))
+            builtins = str(group.get("builtin_candidates", 0))
+            examples = ", ".join(str(s) for s in group.get("samples", [])[:3])
+            hints = ", ".join(str(s) for s in group.get("source_candidates", [])[:12])
+            behavior = group.get("behavior_hints")
+            behavior = behavior if isinstance(behavior, dict) else {}
+            flags = []
+            if behavior.get("conditional_reply"):
+                flags.append(t("Bedingte Antwort", "Conditional reply"))
+            if behavior.get("numeric_comparison"):
+                flags.append(t("Zahlenvergleich – Helfer prüfen", "Numeric comparison – check helper"))
+            if behavior.get("visual_script"):
+                flags.append(t("Infobox über HA-Skript", "Visual output via HA script"))
+            legacy += (
+                '<details class="work-card"><summary>' + esc(label) +
+                ' · ' + esc(matching) + t(" eigene Muster", " custom patterns") +
+                '</summary><p class="subtle">' + esc(group.get("automation")) +
+                ' · ' + esc(builtins) + t(
+                    " mögliche TAFA-Leserouter-Treffer", " possible TAFA read-only matches") +
+                '</p><p class="subtle">' + esc(examples) + '</p>' +
+                ('<p class="subtle"><strong>' +
+                 t("HA-Quellhinweise (keine bestätigte Migration): ",
+                   "HA source hints (not a validated migration): ") +
+                 '</strong>' + esc(hints) + '</p>' if hints else '') +
+                ('<p class="intent-warning">' +
+                 t("Verhalten vor Migration vergleichen: ", "Compare behavior before migration: ") +
+                 esc(" · ".join(flags)) + '</p>' if flags else '') +
+                '</details>'
+            )
+    legacy += '</section>'
     toolbar = (
         '<div class="intent-toolbar">'
         '<div class="intent-list-heading">'
@@ -400,7 +489,7 @@ def render_panel(token, lang, csrf, entities):
     )
     return (
         '<div class="intent-shell">' + intro + status + datalist + create +
-        toolbar + '<div class="intent-entry-grid" id="intent-entry-grid">'
+        preview_form + legacy + toolbar + '<div class="intent-entry-grid" id="intent-entry-grid">'
         + ''.join(item_form(row) for row in entries)
         + '</div>' + empty + helper + '</div>'
     )

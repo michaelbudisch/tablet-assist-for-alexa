@@ -59,8 +59,9 @@ export function mountDashboardHeatingOil(root,card,data,onClose){
   const lead=el("div","tafa-db-heat-lead"),iconBox=el("div","tafa-db-heat-icon"),icon=el("ha-icon");
   icon.setAttribute("icon",topic==="heizoel"?"mdi:barrel":"mdi:radiator");
   iconBox.append(icon);
-  const words=el("div"),title=el("div","tafa-db-heat-lead-title",topic==="heizoel"?
-    text("Heizöl-Übersicht","Heating oil overview"):text("Heizungstemperaturen","Heating temperatures"));
+  const words=el("div"),title=el("div","tafa-db-heat-lead-title",
+    typeof data.profile_title==="string"?data.profile_title.slice(0,80):
+    (topic==="heizoel"?text("Heizöl-Übersicht","Heating oil overview"):text("Heizungstemperaturen","Heating temperatures")));
   const explanation=el("div","tafa-db-heat-lead-note",topic==="heizoel"?
     text("Prognose aus Messwerten und geschätztem Verbrauch","Forecast based on sensor readings and estimated consumption"):
     text("Aktuelle Temperaturen aus Home Assistant","Current readings from Home Assistant"));

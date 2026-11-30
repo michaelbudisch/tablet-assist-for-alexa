@@ -146,3 +146,19 @@ Dates are not invented. The renderer uses only approved `sources` keys
 attributes found on the matching Home Assistant sensors. Missing or
 unavailable sensor data shows "No date" instead of a guess. No backend
 services, automations or household-specific entity IDs are changed.
+
+## Admin-configured presentation profiles (TAFA App 0.4.91)
+
+The Control Center's **Features & sources → Configure infobox templates**
+editor persists validated, non-executable presentation metadata in Home
+Assistant. Custom titles, optional 5–180 second display times and the
+standard sensor card's optional secondary metric rail are supported. A
+server-side profile is added only after the existing authorization filtering.
+Unchanged profile settings do not override a device's normal title.
+
+Preview cards in the Control Center are **schematic**, not an exact browser
+render of the portable sources. To see the updated independent Ambient and
+Dashboard renderers in a private instance, install the repository's current
+`infoboxes/` files separately under `/config/www/tafa/infoboxes/` and clear
+or bump any private HTML importer cache as needed. The TAFA App installer
+does not overwrite these custom dashboard files.

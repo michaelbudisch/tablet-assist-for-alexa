@@ -1,0 +1,66 @@
+name: TAFA consolidated release quality gate
+
+on:
+  push:
+    paths:
+      - 'VERSION'
+      - 'tafa_app/**'
+      - 'custom_components/**'
+      - 'tests/**'
+      - 'infoboxes/**'
+      - 'docs/**'
+      - '.github/workflows/tafa-release-gate.yml'
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  release-quality:
+    name: Consolidated quality checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Source syntax and static file policy
+        run: python tests/check_sources.py
+      - name: Release version and documentation contracts
+        run: python tests/test_docs_public.py
+      - name: Unified integration bundle and installer guards
+        run: python scripts/test_unified_layout.py
+      - name: Bounded voice diagnosis and matching tests
+        run: |
+          python -m unittest discover -s tests -p 'test_voice_diagnostics.py' -v
+          python -m unittest discover -s tests -p 'test_local_intents.py' -v
+      - name: Sensor freshness and availability contracts
+        run: python -m unittest discover -s tests -p 'test_sensor_quality.py' -v
+      - name: Read-only legacy sentence audit
+        run: python -m unittest discover -s tests -p 'test_legacy_intent_audit.py' -v
+      - name: Notification history privacy and retention
+        run: python -m unittest discover -s tests -p 'test_notice_history.py' -v
+      - name: Runtime Infobox settings across display modes
+        run: python -m unittest discover -s tests -p 'test_infobox_profile_runtime.py' -v
+      - name: Infobox profile validation and editor
+        run: |
+          python -m unittest discover -s tests -p 'test_infobox_profiles.py' -v
+          PYTHONPATH=tafa_app python -m unittest discover -s tafa_app/tests -p 'test_infobox_profiles_ui.py' -v
+      - name: Multiroom isolation, Ambient and template contract
+        run: |
+          python -m unittest discover -s tests -p 'test_room_audio_health.py' -v
+          python -m unittest discover -s tests -p 'test_ambient_visibility_contract.py' -v
+          python -m unittest discover -s tests -p 'test_infobox_catalog.py' -v
+      - name: Control Center and package regression tests
+        run: |
+          python -m unittest discover -s tafa_app/tests -p 'test_control_center_layout.py' -v
+          python -m unittest discover -s tafa_app/tests -p 'test_docker_bundle.py' -v
+          python -m unittest discover -s tafa_app/tests -p 'test_conversation_agent.py' -v
+      - name: Frontend cache version protection
+        run: python -m unittest discover -s tests -p 'test_tafa_frontend_cache_version.py' -v
+      - name: Frontend source mirror
+        run: python scripts/tafa_frontend_cleanup.py --repo-check

@@ -1,6 +1,7 @@
 """Tablet speech processing and optional Alexa announcements."""
 import asyncio
 import logging
+from time import monotonic
 from pathlib import Path
 
 import aiohttp
@@ -16,6 +17,7 @@ from .const import DOMAIN, ROOMS, settings
 from .app_settings import async_sync_from_app
 from .device_admin_ws import device_admin_command
 from .device_settings_ws import device_settings_subscribe
+from .tablet_settings_access import tablet_settings_access
 from .visual_ws import visual_subscribe, visual_identity
 from .ambient_profiles_ws import ambient_profiles_command
 from .ring_notice_ws import ring_notice_subscribe
@@ -36,6 +38,11 @@ from .learning import Learning
 from .learning_ws import learning_command
 from .sensor_intents import SensorIntents
 from .sensor_intents_ws import sensor_intents_command
+from .voice_diagnostics import VoiceDiagnostics
+from .notice_history import NoticeHistory
+from .infobox_profiles import InfoboxProfiles
+from .infobox_profiles_ws import infobox_profiles_command
+from .voice_diagnostics_ws import voice_diagnostics_command
 from .web_search import search_command
 from .web_article import article_read_command
 from homeassistant.components import websocket_api
@@ -49,17 +56,21 @@ ANNOUNCE_SCHEMA = vol.Schema({
     vol.Required("text"): vol.All(cv.string, vol.Length(min=1, max=500)),
     vol.Optional("rooms", default=[]): vol.All(cv.ensure_list, [vol.In(ROOMS)], vol.Length(max=len(ROOMS))),
     vol.Optional("event", default=""): vol.Any("", vol.Match(r"^[a-z][a-z0-9_]{0,47}$")),
+    vol.Optional("test", default=False): bool,
 })
 
 async def async_setup(hass: HomeAssistant, config):
     websocket_api.async_register_command(hass, learning_command)
     websocket_api.async_register_command(hass, sensor_intents_command)
+    websocket_api.async_register_command(hass, voice_diagnostics_command)
+    websocket_api.async_register_command(hass, infobox_profiles_command)
     websocket_api.async_register_command(hass, search_command)
     websocket_api.async_register_command(hass, article_read_command)
     websocket_api.async_register_command(hass, async_sync_from_app)
     websocket_api.async_register_command(hass, device_admin_command)
     websocket_api.async_register_command(hass, automatic_notice_targets_command)
     websocket_api.async_register_command(hass, device_settings_subscribe)
+    websocket_api.async_register_command(hass, tablet_settings_access)
     websocket_api.async_register_command(hass, visual_subscribe)
     websocket_api.async_register_command(hass, visual_identity)
     websocket_api.async_register_command(hass, ambient_profiles_command)
@@ -77,6 +88,7 @@ async def async_setup(hass: HomeAssistant, config):
         StaticPathConfig("/tablet_assist_for_alexa/room_assist_test.js", str(Path(__file__).parent / "frontend" / "room_assist_test.js"), False),
         StaticPathConfig("/tablet_assist_for_alexa/device_audio.js", str(Path(__file__).parent / "frontend" / "device_audio.js"), False),
         StaticPathConfig("/tablet_assist_for_alexa/panel.js", str(Path(__file__).parent / "frontend" / "panel.js"), False),
+        StaticPathConfig("/tablet_assist_for_alexa/tablet_settings.js", str(Path(__file__).parent / "frontend" / "tablet_settings.js"), False),
         StaticPathConfig("/tablet_assist_for_alexa/brand.svg", str(Path(__file__).parent / "frontend" / "brand.svg"), False),
         StaticPathConfig("/tablet_assist_for_alexa/dashboard.js", str(Path(__file__).parent / "frontend" / "dashboard.js"), False),
         StaticPathConfig("/tablet_assist_for_alexa/ambient_night.js", str(Path(__file__).parent / "frontend" / "ambient_night.js"), False),
@@ -98,7 +110,7 @@ async def async_setup_entry(hass, entry):
     lock = asyncio.Lock()
     session = async_get_clientsession(hass)
 
-    async def announce(call: ServiceCall):
+    async def _announce_impl(call: ServiceCall, attempt):
         msg = call.data["text"].strip()
         event = call.data.get("event", "")
         if not msg or not cfg.get("mp3_base") or not cfg.get("public_audio_base"):
@@ -137,9 +149,12 @@ async def async_setup_entry(hass, entry):
                 return active_targets(hass, selections[event])
             return allowed_targets(cfg.get("rooms") or {}, call.data["rooms"], hass.states.get)
         async with lock:
+            attempt["stage"] = "select"
             targets = resolve_targets()
+            attempt["target_count"] = len(targets)
             if not targets:
                 raise HomeAssistantError("No enabled announcement targets.")
+            attempt["stage"] = "generate"
             try:
                 async with session.post(cfg["mp3_base"]+"/generate",
                     json={"text":msg, "profile":cfg["hardware_profile"], "voice_variant":cfg["voice_variant"],
@@ -155,17 +170,48 @@ async def async_setup_entry(hass, entry):
             targets = resolve_targets()
             if not targets:
                 raise HomeAssistantError("Targets became quiet or unavailable.")
+            attempt["stage"] = "delivery"
+            attempt["target_count"] = len(targets)
             await hass.services.async_call("notify", "send_message",
                 {"entity_id":targets, "message":f'<audio src="{url}"/>'}, blocking=True, context=call.context)
+            attempt["stage"] = "accepted"
             if custom_notice:
                 fired[event] = dt_util.utcnow().timestamp()
+
+    async def announce(call: ServiceCall):
+        attempt = {"stage": "validate", "target_count": 0}
+        started = monotonic()
+        status = "accepted"
+        try:
+            await _announce_impl(call, attempt)
+        except asyncio.CancelledError:
+            status = "failed"
+            raise
+        except Exception:
+            # Never store arbitrary exception messages: they may contain
+            # URLs, tokens or user-authored speech content.
+            status = "rejected" if attempt["stage"] in ("validate", "select") else "failed"
+            raise
+        finally:
+            history = hass.data.get(DOMAIN, {}).get("notice_history")
+            if history is not None:
+                history.record(event=call.data.get("event", ""),
+                               kind="test" if call.data.get("test") is True else "automatic",
+                               stage=attempt["stage"], status=status,
+                               target_count=attempt["target_count"],
+                               duration_ms=round((monotonic()-started)*1000))
 
     reminders = Reminders(hass, entry, cfg)
     learning = Learning(hass, entry, cfg)
     await learning.load()
     sensor_intents = SensorIntents(hass, entry)
     await sensor_intents.load()
+    infobox_profiles = InfoboxProfiles(hass, entry)
+    await infobox_profiles.load()
     data = hass.data.setdefault(DOMAIN, {})
+    data.setdefault("voice_diagnostics", VoiceDiagnostics())
+    data.setdefault("notice_history", NoticeHistory())
+    data["infobox_profiles"] = infobox_profiles
     data[entry.entry_id] = LocalData(hass, cfg, reminders, learning, sensor_intents)
     # TAFA betreibt Audio und Wakeword ausschließlich im eigenen Namensraum.
     from .relay.relay_room_adapter import setup_room_audio
@@ -183,8 +229,8 @@ async def async_setup_entry(hass, entry):
     await hass.config_entries.async_forward_entry_setups(entry, active_platforms)
     hass.services.async_register(DOMAIN, "announce", announce, schema=ANNOUNCE_SCHEMA)
     register_tafa_modules(hass, entry)
-    # No extra TAFA sidebar/dashboard. The Supervisor App is the only
-    # configuration and speech-control user interface.
+    # Tablet settings are embedded into the existing TAFA dashboard, never
+    # a second Home Assistant sidebar or a non-admin Supervisor Ingress.
     await reminders.load()
     entry.async_on_unload(entry.add_update_listener(_reload))
     return True
@@ -210,5 +256,6 @@ async def async_unload_entry(hass, entry):
         if data:
             data.reminders.close()
         hass.services.async_remove(DOMAIN, "announce")
+        hass.data.get(DOMAIN, {}).pop("infobox_profiles", None)
         unregister_tafa_modules(hass)
     return ok
