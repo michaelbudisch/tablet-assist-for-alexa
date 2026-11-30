@@ -43,7 +43,7 @@ public class FollowupPolicyTest {
     }
     @Test public void followupWindowIsBounded(){
         assertEquals(2000,FollowupPolicy.timeoutMs(100));
-        assertEquals(3000,FollowupPolicy.timeoutMs(FollowupPolicy.DEFAULT_TIMEOUT_MS));
+        assertEquals(6000,FollowupPolicy.timeoutMs(FollowupPolicy.DEFAULT_TIMEOUT_MS));
         assertEquals(6000,FollowupPolicy.timeoutMs(60000));
     }
     @Test public void invalidValuesCannotEnableUnlimited(){

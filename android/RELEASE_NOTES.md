@@ -1,3 +1,12 @@
+# TAFA Device Bridge 1.3.4 — Anschlussantwort zuverlässig aufnehmen
+
+- Korrigiert die zu strenge Audio-Pegelschwelle der Folgeaufnahme. Zuvor konnten normale, etwas leisere Antworten als `native_no_speech` enden, bevor Whisper die Sprache erreichte. Der lokale Rauschfilter bleibt aktiv.
+- Standard-Wartezeit für einen **neuen** Anschlussaufnahme-Dialog von 3 auf 6 Sekunden erhöht (bereits ausdrücklich gespeicherte Tablet-Einstellungen bleiben unverändert).
+- Das Mikrofon beginnt nach beendeter Antwortwiedergabe früher erneut zuzuhören (250 statt 850 ms Verzögerung).
+- Gesprochene Nachrichtentexte dürfen jetzt bis zu 25 statt 10 Sekunden dauern. Stille und expliziter Abbruch beenden weiterhin vorzeitig.
+- Regressionstests prüfen leise Sprache, Hintergrundgeräusche, Zeitgrenze und das Ende nach Sprechpause.
+- Version Code 37, Version 1.3.4; die Git-Änderung ist Quellcode, **kein signiertes APK** für bestehende Installationen. Dafür muss ein signierter Build mit dem bisherigen Zertifikat erstellt werden.
+
 # TAFA Device Bridge 1.3.3 — Gezielte Rückfragen ohne Rufwort
 
 - Wenn ein Tablet noch keinen lokalen Wert für Anschlussfragen gespeichert hat, sind jetzt **bis zu drei ausdrücklich von Home Assistant angeforderte Anschlussantworten** möglich (vorher Standard 0). Das intelligente Gesprächsverhalten steuert weiterhin, *ob* eine Rückfrage nötig ist; gewöhnliche Antworten öffnen das Mikrofon nicht erneut.

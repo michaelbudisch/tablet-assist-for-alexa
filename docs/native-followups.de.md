@@ -32,3 +32,7 @@ Der TAFA-Gesprächsrouter entscheidet mit `continue_conversation`, ob die gespro
 Neu: Solange auf diesem Tablet **kein lokaler Wert gespeichert** ist, erlaubt die Device Bridge standardmäßig **3** Anschlussantworten ohne Rufwort. Ein bewusst gespeicherter Wert `0` bleibt deaktiviert. Höhere oder niedrigere Limits können weiterhin am Tablet gewählt werden. Im TAFA Control Center ist die **HA-Grenze** lediglich eine zusätzliche Obergrenze: `-1 = App-Einstellung`, `0 = Aus`, `1 … 100 = Maximalzahl`. Für den Normalfall genügt **Gesprächsverhalten = Intelligent** und die Standardgrenze der App.
 
 Die Änderung setzt die entsprechend neue Device-Bridge-Version auf dem Tablet voraus. Ein Commit allein aktualisiert keine bereits installierte signierte APK.
+
+## Android 1.3.4: Keine Sprache bei Anschlussfragen
+
+Home Assistant kann `continue_conversation=true` zurückgeben und die Device Bridge korrekt wieder öffnen, während ihr strengerer Follow-up-VAD Sprache unterhalb einer absoluten RMS-Schwelle von 0.011 als `native_no_speech` beendet. Android 1.3.4 verwendet eine für leisere Sprache geeignetere Schwelle mit weiter aktivem Rauschfilter, 6 Sekunden Standard-Wartezeit nach der Rückfrage und bis zu 25 Sekunden für den Nachrichtentext. Diese Änderung gilt erst nach Installation einer neu gebauten App; bis dahin können 5–6 Sekunden unter „Wait for follow-up“ und mehr Mikrofonverstärkung helfen.

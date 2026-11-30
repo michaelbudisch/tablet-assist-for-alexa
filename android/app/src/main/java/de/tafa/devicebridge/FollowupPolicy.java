@@ -19,7 +19,7 @@ final class FollowupPolicy {
         return ceiling==-1?ha:Math.min(ceiling,ha);
     }
     static final String LOCAL_TIMEOUT_MS="local_followup_timeout_ms";
-    static final int DEFAULT_TIMEOUT_MS=3000;
+    static final int DEFAULT_TIMEOUT_MS=6000;
     static int timeoutMs(int configured){
         return Math.max(2000,Math.min(6000,configured));
     }

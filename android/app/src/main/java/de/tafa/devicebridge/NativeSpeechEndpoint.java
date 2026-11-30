@@ -23,7 +23,7 @@ final class NativeSpeechEndpoint {
         this.followup=followup;
         pauseFrames=Math.max(45,Math.min(160,pauseMs/20));
         emptyFrames=Math.max(75,Math.min(550,emptyMs/20));
-        maxFrames=followup?500:1250; // 10 seconds vs. 25 seconds.
+        maxFrames=1250; // Up to 25 seconds for a full spoken announcement; silence still closes early.
     }
 
     Decision feed(short[] samples, int length) {
@@ -35,16 +35,18 @@ final class NativeSpeechEndpoint {
         }
         double rms=Math.sqrt(energy/length);
         frames++;
-        // An unlocked follow-up uses a stricter noise gate than a wakeword request.
-        double threshold=Math.max(followup?0.011:0.006,
-                                  Math.min(0.04,noise*(followup?3.0:2.5)));
+        // Follow-ups were incorrectly stricter than normal requests: ordinary
+        // speech could fall below 0.011 RMS and silently time out. Keep a
+        // separate noise floor to avoid treating quiet background hum as speech.
+        double threshold=Math.max(followup?0.0085:0.006,
+                                  Math.min(0.04,noise*(followup?2.3:2.5)));
         boolean sound=rms>=threshold;
         lastSound=sound;
         if(!started&&!sound)noise=noise*0.97+rms*0.03;
         recent=((recent<<1)|(sound?1:0))&255;
         recentCount=Math.min(8,recentCount+1);
         if(!started){
-            if(recentCount>=8 && Integer.bitCount(recent)>=(followup?6:5)){
+            if(recentCount>=8 && Integer.bitCount(recent)>=5){
                 started=true;voiced=5;silent=0;
             }else if(frames>=emptyFrames)return Decision.EMPTY;
         }else {

@@ -35,10 +35,18 @@ public class NativeSpeechEndpointTest {
         for(int i=0;i<149;i++)assertEquals(NativeSpeechEndpoint.Decision.CONTINUE,vad.feed(frame(250),320));
         assertEquals(NativeSpeechEndpoint.Decision.EMPTY,vad.feed(frame(250),320));
     }
-    @Test public void veryLongFollowupIsCappedAtTenSeconds(){
+    @Test public void fullSpokenAnnouncementCanExceedTenSeconds(){
         NativeSpeechEndpoint vad=new NativeSpeechEndpoint(1700,3000,true);
-        for(int i=0;i<499;i++)vad.feed(frame(1800),320);
+        for(int i=0;i<1249;i++)assertEquals(NativeSpeechEndpoint.Decision.CONTINUE,vad.feed(frame(1800),320));
         assertEquals(NativeSpeechEndpoint.Decision.LIMIT,vad.feed(frame(1800),320));
+    }
+    @Test public void quietButClearFollowupSpeechIsRecognized(){
+        NativeSpeechEndpoint vad=new NativeSpeechEndpoint(1700,6000,true);
+        // 300 PCM units were rejected by the former follow-up threshold of 0.011.
+        for(int i=0;i<25;i++)assertEquals(NativeSpeechEndpoint.Decision.CONTINUE,vad.feed(frame(300),320));
+        assertTrue(vad.hasSpeech());
+        for(int i=0;i<84;i++)assertEquals(NativeSpeechEndpoint.Decision.CONTINUE,vad.feed(frame(0),320));
+        assertEquals(NativeSpeechEndpoint.Decision.END,vad.feed(frame(0),320));
     }
     @Test public void noSpeechShouldAbortPipelineBeforeWhisper(){
         NativeSpeechEndpoint vad=new NativeSpeechEndpoint(1700,3000,true);

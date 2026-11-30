@@ -620,7 +620,8 @@ public final class WakeWordService extends Service implements RecognitionListene
                         if(FollowupPolicy.shouldContinue(answered,invited,completedFollowups,followupLimit())){
                             main.removeCallbacks(followup);
                             followupPending=true;
-                            main.postDelayed(followup,850);
+                            // Playback is complete. Reopen quickly enough to catch a natural reply.
+                             main.postDelayed(followup,250);
                         }else endConversation();
                     });
                 }
