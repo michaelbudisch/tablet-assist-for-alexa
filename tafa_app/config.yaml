@@ -49,6 +49,7 @@ options:
   reminders_enabled: false
   reminder_room: ""
   migration_adopt_backend_once: false
+  allow_user_tablet_settings: false
 schema:
   speech_mode: list(setup|local|external)
   external_piper_base: str
@@ -75,3 +76,4 @@ schema:
   reminders_enabled: bool
   reminder_room: str
   migration_adopt_backend_once: bool
+  allow_user_tablet_settings: bool

@@ -221,6 +221,8 @@ def setup_settings_values(values):
         raise ValueError("Invalid MP3 profile")
     if not isinstance(values.get("chime", False), bool):
         raise ValueError("Chime must be a boolean")
+    if type(values.get("allow_user_tablet_settings", False)) is not bool:
+        raise ValueError("Tablet user access must be a boolean")
     advanced = _advanced(values)
     if advanced["rooms_json"] != "{}" and not (mp3 and public):
         raise ValueError("Alexa rooms require MP3 generator and HTTPS audio")
@@ -234,6 +236,7 @@ def setup_settings_values(values):
         "public_audio_base": public,
         "mp3_profile": mp3_profile,
         "chime": values.get("chime", False),
+        "allow_user_tablet_settings": values.get("allow_user_tablet_settings", False),
     }
 
 

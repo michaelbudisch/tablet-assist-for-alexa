@@ -26,7 +26,7 @@ TEXT_FIELDS = (
     "reminder_room", "cpu_stt", "gpu_stt", "search_base",
     "family_name_man", "family_name_woman", "family_name_child",
 )
-BOOL_FIELDS = ("chime", "learning_enabled", "reminders_enabled")
+BOOL_FIELDS = ("chime", "learning_enabled", "reminders_enabled", "allow_user_tablet_settings")
 FORM_FIELDS = frozenset((*CHOICES, *TEXT_FIELDS, *BOOL_FIELDS))
 ROUTING_FIELDS = frozenset(("cpu_stt", "gpu_stt", "llm_agent"))
 SETTINGS_FIELDS = FORM_FIELDS - ADDRESS_FIELDS - ROUTING_FIELDS - frozenset(("sources_json", "rooms_json"))
@@ -158,6 +158,11 @@ def render_settings_form(options, wyoming, lang, csrf, note, checks=None, latest
 {field("family_name_woman",t("Name Person 2", "Person 2 name"))}
 {field("family_name_child",t("Name Kind (optional)", "Child name (optional)"))}
 <p class="muted">{t("Namen werden zentral in TAFA gespeichert; bestehende Begrüßungsregeln bleiben erhalten.", "Names are stored centrally in TAFA; existing greeting rules remain unchanged.")}</p>
+</details>
+<details><summary>7 · {t("Tablet-Zugriff für Benutzer", "Tablet settings for users")}</summary>
+{check("allow_user_tablet_settings",t("TAFA-Einstellungen für Benutzer erlauben", "Allow TAFA settings for users"))}
+<p class="muted">{t("Die Freigabe betrifft nur Einstellungen des eigenen Tablets im bestehenden TAFA-Dashboard. GPU, Integrationen, andere Geräte und Benutzerverwaltung bleiben geschützt. Die TAFA-App im Supervisor bleibt für Administratoren.",
+"Only the user's own tablet can be configured from the existing TAFA dashboard. GPU, integrations, other tablets and user management stay protected. Supervisor TAFA remains admin-only.")}</p>
 </details>
 <p class="muted">{t("Die Felder werden geprüft und andere TAFA-Einstellungen bleiben erhalten. Änderungen werden automatisch übernommen; ein neu installiertes HA-Backend kann einen Core-Neustart erfordern.",
 "Fields are checked and unrelated TAFA settings are preserved. Changes apply automatically; a new HA backend may require a Core restart.")}</p>
