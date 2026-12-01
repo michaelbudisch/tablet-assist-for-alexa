@@ -1,3 +1,7 @@
+## 0.4.98
+
+- HA-Integration 0.5.29: Kürzere gesprochene Automations-Rückfragen. Statt der wiederholten Tablet-Erklärung genügt die Aufforderung „Ja oder Nein?“. Lokale Freigabe, hörbare Frage, Aufnahmeindikator und zeitlich begrenztes Antwortfenster bleiben unverändert.
+
 ## 0.4.97
 
 - HA-Integration 0.5.28: Neue Aktion `tablet_assist_for_alexa.ask` für interaktive Ja-/Nein-Rückfragen mit Antwortvariable, optionaler Zuordnung über vorhandene Hinweis-Ereignisse und genau einem passenden Tablet. Bestehende Alexa-MP3-Durchsagen bleiben unverändert.

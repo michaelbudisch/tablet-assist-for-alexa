@@ -458,7 +458,7 @@ async def setup_room_audio(hass, entry):
         if not engine:
             return unavailable("tts_unavailable")
         stream = async_create_stream(hass, engine, language="de")
-        stream.async_set_message(message + " Nach der Ansage hört das Tablet kurz auf Ja oder Nein.")
+        stream.async_set_message(message + " Ja oder Nein?")
         job_id = transport.submit_room(room, stream.url, question=True)
         if not job_id:
             return unavailable("tablet_not_ready")
