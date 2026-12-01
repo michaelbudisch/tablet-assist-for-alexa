@@ -14,6 +14,9 @@ class SpeechNormalizationTests(unittest.TestCase):
     def test_times(self):
         for original, spoken in [
             ("morgen um 03:00 Uhr.", "morgen um drei Uhr."),
+            ("morgen um 03:00.", "morgen um drei Uhr."),
+            ("um 03:00 Uhr, bitte", "um drei Uhr, bitte"),
+            ("um 16:45 Uhr.", "um sechzehn Uhr fünfundvierzig."),
             ("um 16:45 Uhr", "um sechzehn Uhr fünfundvierzig"),
             ("um 01:05 Uhr", "um ein Uhr fünf"),
             ("00:00", "null Uhr"),

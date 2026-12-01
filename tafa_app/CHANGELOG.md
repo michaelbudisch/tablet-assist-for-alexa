@@ -1,3 +1,7 @@
+## 0.4.100
+
+- HA-Integration 0.5.31: Uhrzeiten mit folgendem Satzpunkt behalten das Wort Uhr nur einmal. Regressionstests für Satzzeichen ergänzt.
+
 ## 0.4.99
 
 - HA-Integration 0.5.30: Zentrale deutsche Sprachnormalisierung für Uhrzeiten, Ganzzahlen und Kommazahlen vor der TTS-Ausgabe (Streaming und Audiodatei). Dashboard-Werte und technische Kennungen bleiben unverändert. Kein neuer GPU-Worker erforderlich.
