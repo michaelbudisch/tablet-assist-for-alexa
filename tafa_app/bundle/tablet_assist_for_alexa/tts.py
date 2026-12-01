@@ -18,6 +18,7 @@ from homeassistant.helpers.event import async_track_time_interval
 
 from .const import MAX_WAV, settings, DOMAIN
 from .audio_dsp import PCMFilter, PROFILES, filter_wav
+from .speech_normalization import normalize_speech
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -98,6 +99,7 @@ class TafaNativeTTS(TextToSpeechEntity):
         text = message.strip()
         if not text or len(text) > 500:
             return None, None
+        text = normalize_speech(text)
 
         # Only one outstanding synthesis per entity. Piper and Qwen remain separate.
         async with self._lock:
@@ -304,6 +306,7 @@ class TafaStreamingTTS(TafaNativeTTS):
                 text = "".join(parts).strip()
                 if not text:
                     return
+                text = normalize_speech(text)
                 async with self._lock:
                     async for chunk in self._stream_chunks(
                         text, self._requested_variant(request.options),
@@ -329,6 +332,7 @@ class TafaStreamingTTS(TafaNativeTTS):
         text = message.strip()
         if not text or len(text) > 500:
             return None, None
+        text = normalize_speech(text)
         async with self._lock:
             start = monotonic()
             if self._gpu_allowed():

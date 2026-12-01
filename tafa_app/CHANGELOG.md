@@ -1,3 +1,7 @@
+## 0.4.99
+
+- HA-Integration 0.5.30: Zentrale deutsche Sprachnormalisierung für Uhrzeiten, Ganzzahlen und Kommazahlen vor der TTS-Ausgabe (Streaming und Audiodatei). Dashboard-Werte und technische Kennungen bleiben unverändert. Kein neuer GPU-Worker erforderlich.
+
 ## 0.4.98
 
 - HA-Integration 0.5.29: Kürzere gesprochene Automations-Rückfragen. Statt der wiederholten Tablet-Erklärung genügt die Aufforderung „Ja oder Nein?“. Lokale Freigabe, hörbare Frage, Aufnahmeindikator und zeitlich begrenztes Antwortfenster bleiben unverändert.
