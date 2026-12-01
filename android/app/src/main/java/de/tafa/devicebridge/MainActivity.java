@@ -634,6 +634,12 @@ public class MainActivity extends Activity {
         enabled.setChecked(true);
         enabled.setVisibility(View.GONE);
         followups.setVisibility(View.GONE);
+        CheckBox questions=findViewById(R.id.automation_question_opt_in);
+        questions.setChecked(preferences.getBoolean(WakeWordService.QUESTION_OPT_IN,false));
+        questions.setOnCheckedChangeListener((button,checked)->{
+            preferences.edit().putBoolean(WakeWordService.QUESTION_OPT_IN,checked).apply();
+            if(!checked)WakeWordService.cancelLocalQuestion();
+        });
         preferences.edit().putBoolean("native_assist_enabled",true).apply();
         Spinner limit=findViewById(R.id.native_followup_limit);
         ArrayList<String> choices=new ArrayList<>();

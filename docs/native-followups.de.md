@@ -36,3 +36,20 @@ Die Änderung setzt die entsprechend neue Device-Bridge-Version auf dem Tablet v
 ## Android 1.3.4: Keine Sprache bei Anschlussfragen
 
 Home Assistant kann `continue_conversation=true` zurückgeben und die Device Bridge korrekt wieder öffnen, während ihr strengerer Follow-up-VAD Sprache unterhalb einer absoluten RMS-Schwelle von 0.011 als `native_no_speech` beendet. Android 1.3.4 verwendet eine für leisere Sprache geeignetere Schwelle mit weiter aktivem Rauschfilter, 6 Sekunden Standard-Wartezeit nach der Rückfrage und bis zu 25 Sekunden für den Nachrichtentext. Diese Änderung gilt erst nach Installation einer neu gebauten App; bis dahin können 5–6 Sekunden unter „Wait for follow-up“ und mehr Mikrofonverstärkung helfen.
+
+## Interaktive Automations-Rückfragen (HA 0.5.28, Android 1.3.6)
+
+In der Android-App **Gesprochene Automations-Rückfragen erlauben** aktivieren. Diese lokale Freigabe ist standardmäßig aus und kann nicht über HA geändert werden. Rufwortdienst, deutsches Vosk-Modell, Audio-Dienst und eine eindeutige Raumkopplung müssen aktiv sein. Die Ausgabe folgt der gewählten Bluetooth-/Tablet-Route. Nur nach hörbarer, erfolgreich abgespielter Frage wird kurz lokal Ja/Nein erkannt; keine zusätzlichen Audioaufnahmen oder Transkripte gehen an HA. Stummschalten, Trennen oder Abbruch beenden die Rückfrage.
+
+```yaml
+- action: tablet_assist_for_alexa.ask
+  data:
+    event: spuelstart_tarif
+    text: Soll die Spülmaschine zum günstigeren Zeitpunkt starten?
+  response_variable: frage
+- condition: template
+  value_template: "{{ frage.status == 'completed' and frage.answer == 'yes' }}"
+# Erst danach die eigenen Gerätebedingungen prüfen und die gewünschte Aktion ausführen.
+```
+
+Das optionale Hinweis-Ereignis verwendet dessen freigegebenen Alexa-Empfänger und ermittelt dessen HA-Bereich. Genau ein gekoppeltes Tablet muss passen (bei mehreren ist zusätzlich `room` nötig). Die Frage selbst läuft über das Tablet und seinen Audioausgang, nicht über Alexa-MP3, damit das Ende sicher bekannt ist. Ohne Event muss ein einzelnes Tablet oder ein eindeutiger HA-Bereich mit `room` angegeben werden. Zeitfenster, Stummschaltung und der bestehende Hinweis-Cooldown werden respektiert. Nur ein explizites `yes` mit Status `completed` ist Zustimmung. `no`, `no_reply` oder `unavailable` dürfen keine Aktion auslösen. Alte APKs melden keine Freigabe und werden nicht für Rückfragen verwendet.

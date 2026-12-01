@@ -346,4 +346,7 @@
     <string name="approach_size">Face size %1$d %%</string>
     <string name="approach_delivery_error">HA delivery pending</string>
     <plurals name="approach_hold_interval"><item quantity="one">After %d second</item><item quantity="other">After %d seconds</item></plurals>
+    <string name="automation_question_opt_in">Allow spoken automation questions on this tablet</string>
+    <string name="automation_question_help">Off by default. After an audible question, the already running wakeword microphone listens briefly for German yes or no locally. Only the decision is sent to Home Assistant. Muting or stopping voice recognition disables it. This permission cannot be changed remotely.</string>
+    <string name="question_listening">TAFA question: say Ja or Nein</string>
 </resources>

@@ -35,6 +35,10 @@ public final class WakeWordService extends Service implements RecognitionListene
     static final String START="de.tafa.devicebridge.WAKE_START",STOP="de.tafa.devicebridge.WAKE_STOP",
         NATIVE_SETTINGS="de.tafa.devicebridge.NATIVE_SETTINGS",
         NATIVE_TEST="de.tafa.devicebridge.NATIVE_TEST";
+    static final String QUESTION_OPT_IN="local_automation_questions";
+    private static volatile WakeWordService instance;
+    private java.util.function.Consumer<String> questionCallback;
+    private final Runnable questionTimeout=()->finishQuestion("no_reply");
     static volatile boolean running=false;
     static volatile String status="off";
     private static final String CHANNEL="tafa-wake",TAG="TAFAWake";
@@ -80,6 +84,7 @@ public final class WakeWordService extends Service implements RecognitionListene
 
     @Override public void onCreate(){
         super.onCreate();
+        instance=this;
         VoiceDiagnostics.init(this);
         NotificationManager manager=getSystemService(NotificationManager.class);
         manager.createNotificationChannel(new NotificationChannel(CHANNEL,
@@ -122,8 +127,8 @@ public final class WakeWordService extends Service implements RecognitionListene
         return new Notification.Builder(this,CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(getString(R.string.wake_title))
-            .setContentText(getString(status.startsWith("native_")?
-                R.string.native_busy_notification:R.string.wake_running))
+            .setContentText(getString(questionCallback!=null?R.string.question_listening:
+                status.startsWith("native_")?R.string.native_busy_notification:R.string.wake_running))
             .setContentIntent(launch)
             .addAction(new Notification.Action.Builder(null,getString(R.string.wake_stop),stop).build())
             .setOngoing(true).build();
@@ -349,9 +354,81 @@ public final class WakeWordService extends Service implements RecognitionListene
         },"TAFA-WakeModel").start();
     }
 
+    // No externally addressable microphone command. Only the local player,
+    // after a successfully completed, audibly announced question, may call this.
+    static boolean questionReady(Context context){
+        return running&&!muted&&instance!=null&&status.startsWith("listening: ")&&
+            !"listening: continuous".equals(status)&&
+            context.getSharedPreferences(MainActivity.PREF,0).getBoolean(QUESTION_OPT_IN,false);
+    }
+
+    static void startLocalQuestion(Context context,java.util.function.Consumer<String> done){
+        WakeWordService service=instance;
+        if(service==null||!questionReady(context)){
+            done.accept("unavailable");return;
+        }
+        service.startQuestion(done);
+    }
+
+    static void cancelLocalQuestion(){
+        WakeWordService service=instance;
+        if(service!=null)service.main.post(()->service.finishQuestion("unavailable"));
+    }
+
+    private void startQuestion(java.util.function.Consumer<String> done){
+        if(!enabled||muted||loading||model==null||speech==null||nativeSession!=null||
+                followupPending||questionCallback!=null||!questionReady(this)||
+                checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){
+            done.accept("unavailable");return;
+        }
+        resetConversation();
+        releaseRecognizer();
+        questionCallback=done;
+        final java.util.function.Consumer<String> owner=done;
+        try{
+            recognizer=new Recognizer(model,16000f,AutomationAnswer.GRAMMAR);
+            recognizer.setWords(true);
+            speech=new SpeechService(recognizer,16000f);
+            updateStatus("native_listening");
+            NotificationManager manager=getSystemService(NotificationManager.class);
+            if(manager!=null)manager.notify(43,notification());
+            RecognitionListener listener=new RecognitionListener(){
+                public void onPartialResult(String result){}
+                public void onResult(String result){complete(result);}
+                public void onFinalResult(String result){complete(result);}
+                private void complete(String result){
+                    main.post(()->{
+                        if(questionCallback!=owner)return;
+                        String answer=AutomationAnswer.parse(result);
+                        if(!"no_reply".equals(answer))finishQuestion(answer);
+                    });
+                }
+                public void onError(Exception e){main.post(()->{if(questionCallback==owner)finishQuestion("unavailable");});}
+                public void onTimeout(){main.post(()->{if(questionCallback==owner)finishQuestion("no_reply");});}
+            };
+            if(!speech.startListening(listener))throw new IllegalStateException("Recorder not started");
+            int wait=FollowupPolicy.timeoutMs(getSharedPreferences(MainActivity.PREF,0)
+                .getInt(FollowupPolicy.LOCAL_TIMEOUT_MS,FollowupPolicy.DEFAULT_TIMEOUT_MS));
+            main.postDelayed(questionTimeout,wait);
+        }catch(Exception e){finishQuestion("unavailable");}
+    }
+
+    private void finishQuestion(String answer){
+        java.util.function.Consumer<String> done=questionCallback;
+        if(done==null)return;
+        questionCallback=null;
+        main.removeCallbacks(questionTimeout);
+        releaseRecognizer();
+        if(muted||!enabled||!getSharedPreferences(MainActivity.PREF,0).getBoolean(QUESTION_OPT_IN,false))
+            answer="unavailable";
+        updateStatus("native_no_reply");
+        if(enabled&&!muted)main.postDelayed(rearm,350);
+        done.accept(answer);
+    }
+
     private void startRecognition(){
         main.removeCallbacks(rearm);
-        if(!enabled||loading||muted||nativeSession!=null||followupPending)return;
+        if(!enabled||loading||muted||nativeSession!=null||followupPending||questionCallback!=null)return;
         if(manualPending){
             manualPending=false;
             beginNativeAssist("",false);
@@ -629,6 +706,7 @@ public final class WakeWordService extends Service implements RecognitionListene
     }
 
     private void resetConversation(){
+        finishQuestion("unavailable");
         main.removeCallbacks(followup);
         main.removeCallbacks(rearm);
         followupPending=false;manualPending=false;
@@ -664,6 +742,8 @@ public final class WakeWordService extends Service implements RecognitionListene
 
     @Override public void onDestroy(){
         enabled=false;running=false;muted=true;
+        finishQuestion("unavailable");
+        if(instance==this)instance=null;
         main.removeCallbacks(rearm);
         main.removeCallbacks(followup);
         if(nativeSession!=null){nativeSession.close();nativeSession=null;}

@@ -60,6 +60,7 @@ public class AudioService extends Service {
     String base,token,httpConsent; long heartbeat=0;
     private String roomSession="";
     private volatile String roomTerminal="";
+    private volatile String questionJob="";
     private long roomRetryAt=0;
     MediaPlayer player; File file; AudioManager am; AudioFocusRequest focus; boolean audible=false,seeked=false,preferredAccepted=false; int preferredId=-1,routeAttempts=0; long checkUntil=0,playUntil=0,routeRetryAt=0;
     @Override public IBinder onBind(Intent i){return null;}
@@ -202,7 +203,10 @@ public class AudioService extends Service {
         String stage=parts[1];
         if(stage.startsWith("error"))stage="error";
         if(!stage.matches("buffering|playing|done|cancelled|error"))return;
-        roomApi(new JSONObject().put("action","report").put("session",roomSession).put("id",parts[0]).put("stage",stage));
+        JSONObject report=new JSONObject().put("action","report").put("session",roomSession).put("id",parts[0]).put("stage",stage);
+        if("done".equals(stage)&&parts.length==3&&parts[2].matches("yes|no|no_reply|unavailable"))
+            report.put("answer",parts[2]);
+        roomApi(report);
         if(status.equals(roomTerminal))roomTerminal="";
     }
     private void pollRoom(){
@@ -216,28 +220,35 @@ public class AudioService extends Service {
                 roomSession=candidate;
             }
             if(!roomTerminal.isEmpty())reportRoom(roomTerminal);
-            boolean ready=!busy&&selectedOutput()!=null;
-            JSONObject job=roomApi(new JSONObject().put("action","poll").put("session",roomSession).put("ready",ready));
+            boolean ready=!busy&&questionJob.isEmpty()&&selectedOutput()!=null;
+            JSONObject job=roomApi(new JSONObject().put("action","poll").put("session",roomSession).put("ready",ready)
+                .put("question_ready",ready&&WakeWordService.questionReady(this)));
             String next=job.optString("id"),path=job.optString("path");
             if(next.matches("[a-f0-9]{32}")){
                 if(job.optBoolean("stop")){
                     if(next.equals(id)&&busy)main.post(()->finish("cancelled"));
+                    else if(next.equals(questionJob))WakeWordService.cancelLocalQuestion();
                     else roomApi(new JSONObject().put("action","report").put("session",roomSession).put("id",next).put("stage","cancelled"));
                 }else if(ready&&PATH.matcher(path).matches()){
+                    if(job.optBoolean("question")&&!WakeWordService.questionReady(this)){
+                        roomApi(new JSONObject().put("action","report").put("session",roomSession).put("id",next).put("stage","error"));
+                        return;
+                    }
+                    questionJob=job.optBoolean("question")?next:"";
                     VoiceDiagnostics.playback(this,next).mark(VoiceTrace.Point.JOB_RECEIVED);
                     busy=true;id=next;state(id+"|buffering");main.post(()->startStreaming(next,path));
                 }else if(!busy){
                     roomApi(new JSONObject().put("action","report").put("session",roomSession).put("id",next).put("stage","error"));
                 }
             }
-            if(!busy){AudioDeviceInfo output=selectedOutput();ui=output==null?"no_bluetooth|"+now:"ready|"+now+"|"+AudioOutputMode.label(output.getType());}
+            if(!busy&&questionJob.isEmpty()){AudioDeviceInfo output=selectedOutput();ui=output==null?"no_bluetooth|"+now:"ready|"+now+"|"+AudioOutputMode.label(output.getType());}
             else if(!cachedStatus.isEmpty()&&now-heartbeat>5000){heartbeat=now;reportRoom(cachedStatus);}
             haConnected=true;
         }catch(Exception e){
             haConnected=false;
             String msg=e.getMessage()==null?"":e.getMessage();
             if(msg.contains("403")||msg.contains("409")){
-                roomSession="";roomTerminal="";roomRetryAt=System.currentTimeMillis()+3000;
+                roomSession="";roomTerminal="";questionJob="";WakeWordService.cancelLocalQuestion();roomRetryAt=System.currentTimeMillis()+3000;
                 if(busy)main.post(()->finish("error_room_session"));
             }
             if(!busy)ui=msg.contains("401")||msg.contains("403")?"credentials_error":"connection_error|"+e.getClass().getSimpleName();
@@ -386,6 +397,21 @@ public class AudioService extends Service {
     }};
     private void finish(String result){if(!busy)return;
         if(activeProbe!=null&&"done".equals(result))activeProbe.mark(VoiceTrace.Point.PLAYBACK_END);
-        activeProbe=null;fileUnmutePosition=-1;main.removeCallbacks(routeCheck);if(streamWatchdog!=null)main.removeCallbacks(streamWatchdog);streamWatchdog=null;StreamingSession current=streaming;streaming=null;pcmOutput=null;if(current!=null)current.cancel();if(player!=null){try{player.setVolume(0,0);player.release();}catch(Exception ignored){}player=null;}if(focus!=null){am.abandonAudioFocusRequest(focus);focus=null;}if(file!=null){file.delete();file=null;}audible=false;seeked=false;preferredAccepted=false;preferredId=-1;routeAttempts=0;routeRetryAt=0;checkUntil=0;playUntil=0;String ended=id;busy=false;heartbeat=System.currentTimeMillis();roomTerminal=ended+"|"+result;state(ended+"|"+result);if(active)pollWakeup.request();}
-    @Override public void onDestroy(){AudioOutputMode.prefs(this).unregisterOnSharedPreferenceChangeListener(outputPreferenceListener);active=false;running=false;haConnected=false;enrollmentIo.shutdownNow();if(keepalive!=null)keepalive.close();if(playerSettings!=null){playerSettings.close();playerSettings=null;}finish("cancelled");try{io.execute(()->{try{if(!roomSession.isEmpty())roomApi(new JSONObject().put("action","disconnect").put("session",roomSession));}catch(Exception ignored){}});}catch(RejectedExecutionException ignored){}io.shutdown();main.removeCallbacksAndMessages(null);ui="stopped";stopForeground(true);super.onDestroy();}
+        activeProbe=null;fileUnmutePosition=-1;main.removeCallbacks(routeCheck);if(streamWatchdog!=null)main.removeCallbacks(streamWatchdog);streamWatchdog=null;StreamingSession current=streaming;streaming=null;pcmOutput=null;if(current!=null)current.cancel();if(player!=null){try{player.setVolume(0,0);player.release();}catch(Exception ignored){}player=null;}if(focus!=null){am.abandonAudioFocusRequest(focus);focus=null;}if(file!=null){file.delete();file=null;}audible=false;seeked=false;preferredAccepted=false;preferredId=-1;routeAttempts=0;routeRetryAt=0;checkUntil=0;playUntil=0;String ended=id;busy=false;heartbeat=System.currentTimeMillis();if(ended.equals(questionJob)&&"done".equals(result)&&active){
+            cachedStatus=ended+"|answering";ui=cachedStatus;
+            WakeWordService.startLocalQuestion(this,answer->{
+                if(!ended.equals(questionJob))return;
+                roomTerminal=ended+"|done|"+answer;
+                questionJob="";
+                state(roomTerminal);
+                if(active)pollWakeup.request();
+            });
+        }else{
+            questionJob="";
+            roomTerminal=ended+"|"+result;
+            state(roomTerminal);
+        }
+        if(active)pollWakeup.request();}
+
+    @Override public void onDestroy(){AudioOutputMode.prefs(this).unregisterOnSharedPreferenceChangeListener(outputPreferenceListener);active=false;running=false;haConnected=false;questionJob="";WakeWordService.cancelLocalQuestion();enrollmentIo.shutdownNow();if(keepalive!=null)keepalive.close();if(playerSettings!=null){playerSettings.close();playerSettings=null;}finish("cancelled");try{io.execute(()->{try{if(!roomSession.isEmpty())roomApi(new JSONObject().put("action","disconnect").put("session",roomSession));}catch(Exception ignored){}});}catch(RejectedExecutionException ignored){}io.shutdown();main.removeCallbacksAndMessages(null);ui="stopped";stopForeground(true);super.onDestroy();}
 }

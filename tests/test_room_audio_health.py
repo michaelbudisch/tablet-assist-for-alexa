@@ -50,6 +50,34 @@ class MultiroomHealthTests(unittest.TestCase):
         replacement = self.transport.connect("user-a")
         self.assertNotEqual(replacement["session"], self.first)
 
+    def test_question_requires_local_opt_in_and_is_bound_to_one_job(self):
+        path = "/api/tts_proxy/question.wav"
+        self.assertIsNone(self.transport.submit_room("tafa_buero", path, question=True))
+        self.transport.poll("user-a", self.first, True, True)
+        job = self.transport.submit_room("tafa_buero", path, question=True)
+        self.assertTrue(job)
+        self.assertFalse(self.transport.report("user-a", self.first, job, "done", "yes"))
+        self.assertEqual(self.transport.poll("user-a", self.first, True, True)["question"], True)
+        self.assertFalse(self.transport.report("user-b", self.second, job, "done", "yes"))
+        self.assertFalse(self.transport.report("user-a", self.first, job, "done", "maybe"))
+        self.assertTrue(self.transport.report("user-a", self.first, job, "done", "yes"))
+        self.assertEqual(self.transport.jobs[job].answer, "yes")
+        self.assertFalse(self.transport.report("user-a", self.first, job, "done", "no"))
+
+    def test_revoked_consent_or_cancel_cannot_accept_yes(self):
+        path = "/api/tts_proxy/question.wav"
+        self.transport.poll("user-a", self.first, True, True)
+        job = self.transport.submit_room("tafa_buero", path, question=True)
+        self.assertEqual(self.transport.poll("user-a", self.first, True, False), {})
+        self.assertEqual(self.transport.jobs[job].stage, "cancelled")
+        self.transport.poll("user-a", self.first, True, True)
+        job = self.transport.submit_room("tafa_buero", path, question=True)
+        self.transport.poll("user-a", self.first, True, True)
+        self.assertTrue(self.transport.cancel("user-a", job))
+        self.assertTrue(self.transport.report("user-a", self.first, job, "done", "yes"))
+        self.assertEqual(self.transport.jobs[job].stage, "cancelled")
+        self.assertEqual(self.transport.jobs[job].answer, "unavailable")
+
     def test_invalid_proxy_path_and_second_connection_are_denied(self):
         with self.assertRaises(RuntimeError):
             self.transport.connect("user-a")

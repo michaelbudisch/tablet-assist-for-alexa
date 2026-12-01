@@ -1,6 +1,7 @@
 """Opt-in HA adapter for room audio; legacy relay is unchanged."""
 import asyncio
 import re
+from time import monotonic
 
 from aiohttp import web
 import voluptuous as vol
@@ -61,9 +62,9 @@ class RoomAudioView(HomeAssistantView):
                 job = transport.submit(principal, data.get("path"))
                 result = {"id": job, "accepted": bool(job)}
             elif action == "poll":
-                result = transport.poll(principal, data.get("session"), data.get("ready"))
+                result = transport.poll(principal, data.get("session"), data.get("ready"), data.get("question_ready", False))
             elif action == "report":
-                result = {"accepted": transport.report(principal, data.get("session"), data.get("id"), data.get("stage"))}
+                result = {"accepted": transport.report(principal, data.get("session"), data.get("id"), data.get("stage"), data.get("answer"))}
             elif action == "cancel":
                 result = {"accepted": transport.cancel(principal, data.get("id"))}
             elif action == "disconnect":
@@ -391,6 +392,103 @@ async def setup_room_audio(hass, entry):
                 return {"results": results}
         raise ServiceValidationError("Invalid action")
 
+    async def ask(call):
+        """One audible, locally opted-in yes/no question. No remote recorder API."""
+        from ..automatic_notice_targets import EVENT_KEY, active_targets, discover_targets, saved_selections
+
+        def unavailable(status):
+            return {"status": status, "answer": "unavailable"}
+
+        user = await hass.auth.async_get_user(call.context.user_id) if call.context.user_id else None
+        if call.context.user_id and (not user or not user.is_admin):
+            raise Unauthorized()
+        message = call.data["text"].strip()
+        event = call.data.get("event", "")
+        room = call.data.get("room")
+        fired = data.setdefault("automatic_notice_last_sent", {})
+        if not message or (not event and not room):
+            raise ServiceValidationError("Provide a question and an explicit room or notice event")
+        if event:
+            if not EVENT_KEY.fullmatch(event):
+                raise ServiceValidationError("Invalid notice event")
+            preferences = entry.options.get("automatic_notice_settings", {})
+            preferences = preferences.get(event) if isinstance(preferences, dict) else None
+            if not isinstance(preferences, dict) or preferences.get("enabled") is not True:
+                return unavailable("notice_disabled")
+            master = hass.states.get("input_boolean.tafa_automatische_hinweise")
+            if master is not None and master.state != "on":
+                return unavailable("notice_disabled")
+            start, end = preferences.get("start"), preferences.get("end")
+            now = dt_util.now().strftime("%H:%M")
+            if not (isinstance(start, str) and isinstance(end, str) and TIME.fullmatch(start) and TIME.fullmatch(end)):
+                return unavailable("invalid_time_window")
+            if start != end and not (start <= now < end if start < end else now >= start or now < end):
+                return unavailable("quiet_hours")
+            cooldown = 10 if preferences.get("priority") == "Hoch" else 30
+            if dt_util.utcnow().timestamp() - fired.get(event, 0) < cooldown * 60:
+                return unavailable("cooldown")
+            targets = active_targets(hass, saved_selections(entry).get(event, []))
+            if len(targets) != 1:
+                return unavailable("select_one_notice_target")
+            speaker = next((x for x in discover_targets(hass) if x["entity_id"] == targets[0]), None)
+            area = speaker.get("area_id") if speaker else None
+            if not area:
+                return unavailable("speaker_has_no_area")
+            matches = [r for r in transport.rooms if transport.settings.get(r, {}).get("area_id", r) == area]
+            if room:
+                matches = [r for r in matches if r == room]
+        else:
+            try:
+                matches = expand_area_targets(transport.rooms, transport.settings, [room])
+            except ValueError:
+                return unavailable("unknown_room")
+        if len(matches) != 1:
+            return unavailable("select_one_tablet")
+        room = matches[0]
+        settings = transport.settings.get(room, {})
+        controller = data.get("wake_devices_dynamic")
+        device = controller.devices.get(settings.get("wake_device_id"), {}) if controller else {}
+        if not device or device.get("user_id") != transport.rooms[room] or device.get("muted", True):
+            return unavailable("tablet_muted_or_unpaired")
+        if quiet_now(settings, dt_util.now()):
+            return unavailable("quiet_hours")
+        if not transport.announcement_ready(room) or not transport.question_ready(room):
+            return unavailable("tablet_not_ready_or_not_opted_in")
+        engine = er.async_get(hass).async_get_entity_id("tts", DOMAIN, entry.entry_id + "_stream")
+        if not engine:
+            return unavailable("tts_unavailable")
+        stream = async_create_stream(hass, engine, language="de")
+        stream.async_set_message(message + " Nach der Ansage hört das Tablet kurz auf Ja oder Nein.")
+        job_id = transport.submit_room(room, stream.url, question=True)
+        if not job_id:
+            return unavailable("tablet_not_ready")
+        if event:
+            fired[event] = dt_util.utcnow().timestamp()
+        deadline = monotonic() + 100
+        try:
+            while monotonic() < deadline:
+                principal = transport.rooms.get(room)
+                if not principal:
+                    return unavailable("tablet_unpaired")
+                transport.status(principal, job_id)
+                job = transport.jobs.get(job_id)
+                if job is None or job.stage in {"cancelled", "error", "expired"}:
+                    return {"status": "not_answered", "answer": "unavailable", "id": job_id}
+                if job.stage == "done":
+                    return {"status": "completed", "answer": job.answer, "id": job_id}
+                await asyncio.sleep(.25)
+            return {"status": "timeout", "answer": "no_reply", "id": job_id}
+        finally:
+            principal = transport.rooms.get(room)
+            if principal:
+                transport.cancel(principal, job_id)
+
+    hass.services.async_register(DOMAIN, "ask", ask, schema=vol.Schema({
+        vol.Required("text"): vol.All(str, vol.Length(min=1, max=420)),
+        vol.Optional("room"): vol.All(str, vol.Length(min=1, max=64)),
+        vol.Optional("event"): vol.All(str, vol.Length(min=1, max=48)),
+    }), supports_response=SupportsResponse.ONLY)
+
     hass.services.async_register(DOMAIN, SERVICE, service, schema=vol.Schema({
         vol.Required("action"): vol.In(["list", "users", "provision", "configure", "revoke", "announce"]),
         vol.Optional("room"): vol.All(str, vol.Length(max=64)),
@@ -411,3 +509,5 @@ def unload_room_audio(hass):
     hass.data.get(DOMAIN, {}).pop("room_audio_save", None)
     if hass.services.has_service(DOMAIN, SERVICE):
         hass.services.async_remove(DOMAIN, SERVICE)
+    if hass.services.has_service(DOMAIN, "ask"):
+        hass.services.async_remove(DOMAIN, "ask")

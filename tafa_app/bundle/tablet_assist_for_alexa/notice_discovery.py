@@ -31,7 +31,7 @@ def _event_actions(node):
                 variables = data.get("variables", data)
                 if isinstance(variables, dict):
                     event = variables.get("ereignis")
-    elif service == "tablet_assist_for_alexa.announce":
+    elif service in ("tablet_assist_for_alexa.announce", "tablet_assist_for_alexa.ask"):
         data = node.get("data", {})
         if isinstance(data, dict):
             event = data.get("event")

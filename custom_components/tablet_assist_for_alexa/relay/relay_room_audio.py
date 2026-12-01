@@ -23,6 +23,7 @@ class Session:
     token: str
     seen: float
     ready: bool = False
+    question_ready: bool = False
 
 
 @dataclass
@@ -33,6 +34,8 @@ class AudioJob:
     expires: float
     stage: str = "queued"
     stop: bool = False
+    question: bool = False
+    answer: str = "unavailable"
 
 
 
@@ -163,39 +166,60 @@ class RoomAudioTransport:
     def submit(self, principal, path):
         return self.submit_room(self.room_for(principal), path)
 
-    def submit_room(self, room, path):
+    def question_ready(self, room):
+        self._prune()
+        session = self.sessions.get(room)
+        return bool(session and session.ready and session.question_ready and not self._active(room))
+
+    def submit_room(self, room, path, *, question=False):
         self._prune()
         if not isinstance(path, str) or not PATH.fullmatch(path):
             raise ValueError("invalid local TTS path")
         s = self.sessions.get(room)
         if room not in self.rooms or not s or not s.ready or self._active(room):
             return None
-        job = AudioJob(uuid4().hex, room, path, self.clock() + JOB_TTL)
+        if question and not s.question_ready:
+            return None
+        job = AudioJob(uuid4().hex, room, path, self.clock() + JOB_TTL, question=question)
         self.jobs[job.id] = job
         return job.id
 
-    def poll(self, principal, token, ready):
+    def poll(self, principal, token, ready, question_ready=False):
         room, s = self._session(principal, token)
-        if type(ready) is not bool:
+        if type(ready) is not bool or type(question_ready) is not bool:
             raise ValueError("invalid ready flag")
         s.ready = ready
+        s.question_ready = question_ready
         job = self._active(room)
         if not job:
             return {}
         if job.stop:
             return {"id": job.id, "stop": True}
         if job.stage == "queued" and ready:
+            if job.question and not question_ready:
+                self._terminal(job, "cancelled")
+                return {}
             job.stage = "buffering"
             s.ready = False
-            return {"id": job.id, "path": job.path}
+            result = {"id": job.id, "path": job.path}
+            if job.question:
+                result["question"] = True
+            return result
         return {}
 
-    def report(self, principal, token, request_id, stage):
+    def report(self, principal, token, request_id, stage, answer=None):
         room, s = self._session(principal, token)
         job = self.jobs.get(request_id)
         if not job or job.room != room or stage not in STAGES or job.stage in TERMINAL or job.stage == "queued":
             return False
+        if answer is not None and (not job.question or stage != "done" or answer not in ("yes", "no", "no_reply", "unavailable")):
+            return False
         if stage in TERMINAL:
+            if job.question and stage == "done":
+                if job.stop or answer is None:
+                    stage = "cancelled"
+                else:
+                    job.answer = answer
             self._terminal(job, stage)
         elif stage == "playing":
             job.stage = stage

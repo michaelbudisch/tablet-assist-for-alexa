@@ -1,3 +1,8 @@
+## 0.4.97
+
+- HA-Integration 0.5.28: Neue Aktion `tablet_assist_for_alexa.ask` für interaktive Ja-/Nein-Rückfragen mit Antwortvariable, optionaler Zuordnung über vorhandene Hinweis-Ereignisse und genau einem passenden Tablet. Bestehende Alexa-MP3-Durchsagen bleiben unverändert.
+- Android 1.3.6 (Quellcode): lokale, standardmäßig deaktivierte Freigabe; erst nach bestätigter Wiedergabe kurze lokale Vosk-Erkennung, keine zusätzlichen Audio- oder Transkriptübertragungen. Stummschaltung, Zeitlimit und Abbruch bleiben wirksam. Installation eines kompatibel signierten Builds erforderlich.
+
 ## 0.4.96
 
 - **HA-Integration 0.5.27:** Multiroom-Morgenbegrüßung wird als eigener aufklappbarer Abschnitt in der bestehenden Control-Center-Seite **„Geräte & Multiroom“** verwaltet. **Kein neuer Navigationspunkt.** Die Navigation kann auf schmalen Displays umbrechen statt horizontal zu scrollen.

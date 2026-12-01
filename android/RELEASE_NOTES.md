@@ -1,3 +1,9 @@
+# TAFA Device Bridge 1.3.6 — Interaktive Automations-Rückfragen
+
+- Optional per Tablet, nur lokal aktivierbar, standardmäßig aus. Nach einer hörbaren Frage und bestätigtem Wiedergabeende erkennt das aktive Rufwort-Mikrofon kurz Ja oder Nein mit dem bereits vorhandenen Offline-Modell.
+- Die Antwort wird an genau den Audioauftrag gebunden. Nur yes/no/no_reply/unavailable werden an HA gesendet. Keine zusätzliche Audioübertragung, kein Transkript, keine Fernaktivierung der lokalen Freigabe.
+- Quellcode, Versionscode 39. Ein neuer mit dem bisherigen Zertifikat signierter APK-Build ist erforderlich.
+
 # TAFA Device Bridge 1.3.5 — Home Assistant steuert Tablet-Einstellungen zentral
 
 - Per-Tablet-Parameter für Anschlussfragen, Kamera-Konfiguration, Annäherungserkennung, Bluetooth-Keep-Alive, UI-Sprache und Sprachdiagnose werden über denselben authentifizierten WebSocket empfangen. REST synchronisiert dieselben Felder bei Verbindungsabbruch und Neustart.

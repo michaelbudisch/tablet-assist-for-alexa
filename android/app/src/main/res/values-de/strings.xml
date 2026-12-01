@@ -344,4 +344,7 @@
     <string name="approach_size">Gesichtsgröße %1$d %%</string>
     <string name="approach_delivery_error">HA-Übertragung ausstehend</string>
     <plurals name="approach_hold_interval"><item quantity="one">Nach %d Sekunde</item><item quantity="other">Nach %d Sekunden</item></plurals>
+    <string name="automation_question_opt_in">Gesprochene Automations-Rückfragen erlauben</string>
+    <string name="automation_question_help">Standardmäßig aus. Nach einer hörbaren Frage erkennt das bereits aktive Rufwort-Mikrofon kurz Ja oder Nein, ausschließlich lokal. Nur die Entscheidung geht an Home Assistant. Stummschalten oder Stoppen beendet die Aufnahme. Diese Freigabe lässt sich nicht aus der Ferne ändern.</string>
+    <string name="question_listening">TAFA-Rückfrage: Sage Ja oder Nein</string>
 </resources>
