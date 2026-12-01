@@ -273,6 +273,9 @@ public class AudioService extends Service {
 
     private void startStreaming(String request,String path) {
         if(!active||!busy||!request.equals(id))return;
+        if(request.equals(questionJob)&&!WakeWordService.reserveLocalQuestion(this)){
+            finish("error_question_unavailable");return;
+        }
         activeProbe=VoiceDiagnostics.playback(this,request);
         activeProbe.fact(VoiceTrace.Fact.ENGINE,"pcm");
         activeProbe.fact(VoiceTrace.Fact.START_BUFFER_MS,StreamingSession.START_BUFFER_MS);
@@ -407,6 +410,7 @@ public class AudioService extends Service {
                 if(active)pollWakeup.request();
             });
         }else{
+            if(ended.equals(questionJob))WakeWordService.cancelLocalQuestion();
             questionJob="";
             roomTerminal=ended+"|"+result;
             state(roomTerminal);

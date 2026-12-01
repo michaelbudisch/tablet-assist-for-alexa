@@ -1,3 +1,9 @@
+# TAFA Device Bridge 1.3.7 — Zuverlässigere Automations-Rückfragen
+
+- Reserviert den lokal freigegebenen Sprachdienst vor der Frage; Rufworterkennung und Antwortaufnahme konkurrieren nicht mehr. Das Mikrofon für die Antwort wird erst nach erfolgreicher Wiedergabe geöffnet.
+- Kurzer Signalton beim Start des Antwortfensters. Bei Ablauf der lokal begrenzten Aufnahme wird das finale Vosk-Ergebnis noch ausgewertet, ohne das Mikrofon länger offen zu lassen.
+- Stummschalten, Abbrechen und Entzug der lokalen Freigabe bleiben wirksam. Die strikte Ja-/Nein-Erkennung sowie rein lokale Audioverarbeitung bleiben unverändert.
+
 # TAFA Device Bridge 1.3.6 — Interaktive Automations-Rückfragen
 
 - Optional per Tablet, nur lokal aktivierbar, standardmäßig aus. Nach einer hörbaren Frage und bestätigtem Wiedergabeende erkennt das aktive Rufwort-Mikrofon kurz Ja oder Nein mit dem bereits vorhandenen Offline-Modell.

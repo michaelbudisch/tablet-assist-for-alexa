@@ -38,7 +38,9 @@ public final class WakeWordService extends Service implements RecognitionListene
     static final String QUESTION_OPT_IN="local_automation_questions";
     private static volatile WakeWordService instance;
     private java.util.function.Consumer<String> questionCallback;
-    private final Runnable questionTimeout=()->finishQuestion("no_reply");
+    private volatile boolean questionReserved=false;
+    private final Runnable questionTimeout=this::endQuestionWindow;
+    private final Runnable questionFinalTimeout=()->finishQuestion("no_reply");
     static volatile boolean running=false;
     static volatile String status="off";
     private static final String CHANNEL="tafa-wake",TAG="TAFAWake";
@@ -219,7 +221,7 @@ public final class WakeWordService extends Service implements RecognitionListene
                     WakePilotSettings.applyDeviceSettings(WakeWordService.this,update);
                     setVoiceSettings(nextMuted,nextMode);
                     acknowledgeSettings(revision,"websocket");
-                    if(newWord&&!muted&&"wake".equals(voiceMode)&&nativeSession==null){
+                    if(newWord&&!muted&&"wake".equals(voiceMode)&&nativeSession==null&&!questionReserved){
                         releaseRecognizer();
                         startRecognition();
                     }
@@ -316,7 +318,7 @@ public final class WakeWordService extends Service implements RecognitionListene
         if(!enabled)return;
         if(shouldMute){
             manualPending=false;
-            if(!muted||speech!=null||continuousRunning||followupPending||nativeSession!=null){
+            if(!muted||speech!=null||continuousRunning||followupPending||nativeSession!=null||questionReserved){
                 muted=true;
                 releaseRecognizer();
                 stopContinuousMonitor();
@@ -354,17 +356,38 @@ public final class WakeWordService extends Service implements RecognitionListene
         },"TAFA-WakeModel").start();
     }
 
-    // No externally addressable microphone command. Only the local player,
-    // after a successfully completed, audibly announced question, may call this.
+    // The local player reserves the already enabled microphone pipeline
+    // before playback, but records no answer until audible playback has ended.
     static boolean questionReady(Context context){
-        return running&&!muted&&instance!=null&&status.startsWith("listening: ")&&
-            !"listening: continuous".equals(status)&&
+        WakeWordService service=instance;
+        return running&&!muted&&service!=null&&!service.questionReserved&&
+            status.startsWith("listening: ")&&!"listening: continuous".equals(status)&&
             context.getSharedPreferences(MainActivity.PREF,0).getBoolean(QUESTION_OPT_IN,false);
+    }
+
+    private boolean questionAllowed(){
+        return enabled&&running&&!muted&&"wake".equals(voiceMode)&&
+            getSharedPreferences(MainActivity.PREF,0).getBoolean(QUESTION_OPT_IN,false)&&
+            checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED;
+    }
+
+    static boolean reserveLocalQuestion(Context context){
+        WakeWordService service=instance;
+        if(service==null||!questionReady(context)||!service.questionAllowed()||
+            service.loading||service.model==null||service.speech==null||
+            service.nativeSession!=null||service.followupPending)return false;
+        service.resetConversation();
+        service.questionReserved=true;
+        service.triggerGate.reset();
+        service.releaseRecognizer();
+        service.updateStatus("question_prompt");
+        return true;
     }
 
     static void startLocalQuestion(Context context,java.util.function.Consumer<String> done){
         WakeWordService service=instance;
-        if(service==null||!questionReady(context)){
+        if(service==null||!service.questionReserved||!service.questionAllowed()){
+            if(service!=null)service.finishQuestion("unavailable");
             done.accept("unavailable");return;
         }
         service.startQuestion(done);
@@ -376,59 +399,84 @@ public final class WakeWordService extends Service implements RecognitionListene
     }
 
     private void startQuestion(java.util.function.Consumer<String> done){
-        if(!enabled||muted||loading||model==null||speech==null||nativeSession!=null||
-                followupPending||questionCallback!=null||!questionReady(this)||
-                checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){
-            done.accept("unavailable");return;
+        if(!questionReserved||!questionAllowed()||loading||model==null||
+                nativeSession!=null||followupPending||questionCallback!=null){
+            finishQuestion("unavailable");done.accept("unavailable");return;
         }
-        resetConversation();
-        releaseRecognizer();
         questionCallback=done;
         final java.util.function.Consumer<String> owner=done;
         try{
             recognizer=new Recognizer(model,16000f,AutomationAnswer.GRAMMAR);
             recognizer.setWords(true);
             speech=new SpeechService(recognizer,16000f);
-            updateStatus("native_listening");
-            NotificationManager manager=getSystemService(NotificationManager.class);
-            if(manager!=null)manager.notify(43,notification());
             RecognitionListener listener=new RecognitionListener(){
                 public void onPartialResult(String result){}
-                public void onResult(String result){complete(result);}
-                public void onFinalResult(String result){complete(result);}
-                private void complete(String result){
+                public void onResult(String result){complete(result,false);}
+                public void onFinalResult(String result){complete(result,true);}
+                private void complete(String result,boolean last){
                     main.post(()->{
                         if(questionCallback!=owner)return;
                         String answer=AutomationAnswer.parse(result);
-                        if(!"no_reply".equals(answer))finishQuestion(answer);
+                        if(last||!"no_reply".equals(answer))finishQuestion(answer);
                     });
                 }
-                public void onError(Exception e){main.post(()->{if(questionCallback==owner)finishQuestion("unavailable");});}
-                public void onTimeout(){main.post(()->{if(questionCallback==owner)finishQuestion("no_reply");});}
+                public void onError(Exception e){main.post(()->{if(questionCallback==owner){
+                    Log.w(TAG,"Automation answer microphone unavailable",e);
+                    finishQuestion("unavailable");
+                }});}
+                public void onTimeout(){main.post(()->{if(questionCallback==owner)endQuestionWindow();});}
             };
             if(!speech.startListening(listener))throw new IllegalStateException("Recorder not started");
+            updateStatus("native_listening");
+            NotificationManager manager=getSystemService(NotificationManager.class);
+            if(manager!=null)manager.notify(43,notification());
+            // A short signal indicates the actual answer window, rather than
+            // assuming that the Bluetooth playback completion was audible.
+            try{
+                android.media.ToneGenerator tone=new android.media.ToneGenerator(android.media.AudioManager.STREAM_MUSIC,45);
+                tone.startTone(android.media.ToneGenerator.TONE_PROP_BEEP,120);
+                main.postDelayed(tone::release,250);
+            }catch(RuntimeException ignored){}
             int wait=FollowupPolicy.timeoutMs(getSharedPreferences(MainActivity.PREF,0)
                 .getInt(FollowupPolicy.LOCAL_TIMEOUT_MS,FollowupPolicy.DEFAULT_TIMEOUT_MS));
             main.postDelayed(questionTimeout,wait);
-        }catch(Exception e){finishQuestion("unavailable");}
+        }catch(Exception e){
+            Log.w(TAG,"Automation answer setup failed",e);
+            finishQuestion("unavailable");
+        }
+    }
+
+    private void endQuestionWindow(){
+        if(questionCallback==null)return;
+        main.removeCallbacks(questionTimeout);
+        // Stop listening at the deadline, but let Vosk deliver its final
+        // result. Cancelling immediately would discard short last utterances.
+        try{
+            if(speech!=null&&speech.stop()){
+                main.postDelayed(questionFinalTimeout,600);
+                return;
+            }
+        }catch(Exception ignored){}
+        finishQuestion("no_reply");
     }
 
     private void finishQuestion(String answer){
         java.util.function.Consumer<String> done=questionCallback;
-        if(done==null)return;
+        if(done==null&&!questionReserved)return;
         questionCallback=null;
+        questionReserved=false;
         main.removeCallbacks(questionTimeout);
+        main.removeCallbacks(questionFinalTimeout);
         releaseRecognizer();
-        if(muted||!enabled||!getSharedPreferences(MainActivity.PREF,0).getBoolean(QUESTION_OPT_IN,false))
-            answer="unavailable";
-        updateStatus("native_no_reply");
+        if(!questionAllowed())answer="unavailable";
+        updateStatus("yes".equals(answer)||"no".equals(answer)?"native_answer_completed":"native_no_reply");
         if(enabled&&!muted)main.postDelayed(rearm,350);
-        done.accept(answer);
+        if(done!=null)done.accept(answer);
     }
 
     private void startRecognition(){
         main.removeCallbacks(rearm);
-        if(!enabled||loading||muted||nativeSession!=null||followupPending||questionCallback!=null)return;
+        if(!enabled||loading||muted||nativeSession!=null||followupPending||questionReserved||questionCallback!=null)return;
         if(manualPending){
             manualPending=false;
             beginNativeAssist("",false);
@@ -612,7 +660,7 @@ public final class WakeWordService extends Service implements RecognitionListene
     }
 
     private void candidate(String json,String key){
-        if(!enabled||speech==null||muted)return;
+        if(!enabled||speech==null||muted||questionReserved)return;
         String transcript;
         try{transcript=new JSONObject(json).optString(key,"");}catch(Exception e){return;}
         String hit=WakeWordMatcher.matched(transcript,wordChoice);
@@ -641,7 +689,7 @@ public final class WakeWordService extends Service implements RecognitionListene
         beginNativeAssist(hit,nextQuestion,capturedPcm,null);
     }
     private void beginNativeAssist(String hit,boolean nextQuestion,byte[] capturedPcm,VoiceTrace measurement){
-        if(!enabled||muted||nativeSession!=null){
+        if(!enabled||muted||nativeSession!=null||questionReserved){
             if(measurement!=null)VoiceDiagnostics.finish(measurement,VoiceTrace.Status.CANCELLED,"");
             return;
         }
@@ -725,7 +773,7 @@ public final class WakeWordService extends Service implements RecognitionListene
     @Override public void onResult(String text){candidate(text,"text");}
     @Override public void onFinalResult(String text){candidate(text,"text");}
     @Override public void onError(Exception e){
-        if(nativeSession!=null||followupPending||speech==null)return;
+        if(nativeSession!=null||followupPending||speech==null||questionReserved)return;
         Log.w(TAG,"Wakeword recognition error",e);
         if(enabled){
             updateStatus("recognition_error: "+e.getClass().getSimpleName());
@@ -734,7 +782,7 @@ public final class WakeWordService extends Service implements RecognitionListene
         }
     }
     @Override public void onTimeout(){
-        if(enabled&&nativeSession==null&&!followupPending&&speech!=null){
+        if(enabled&&nativeSession==null&&!followupPending&&speech!=null&&!questionReserved){
             releaseRecognizer();
             main.postDelayed(rearm,1000);
         }
